@@ -153,7 +153,7 @@ async function login(silentMode, sessionData) {
   const session = sessionData || loadSession();
   const supervisorId = String(session.supervisor_id || "").trim();
 
-  if (!supervisorId) {
+  if (!supervisorId || !session.token) {
     window.location.href = "index.html";
     return false;
   }
@@ -218,7 +218,12 @@ async function login(silentMode, sessionData) {
   }
 }
 
-function logout() {
+async function logout() {
+  const confirmed = window.Swal ? (await Swal.fire({ icon: "question", title: "ออกจากระบบ", text: "ต้องการออกจากระบบใช่หรือไม่", showCancelButton: true, showCloseButton: true, confirmButtonText: "ออกจากระบบ", cancelButtonText: "ยกเลิก" })).isConfirmed : window.confirm("ต้องการออกจากระบบใช่หรือไม่");
+  if (!confirmed) return;
+  let revoked = true;
+  try { await callApi("logout"); } catch (_) { revoked = false; }
+  if (window.Swal) await Swal.fire({ icon: revoked ? "success" : "warning", title: "ออกจากระบบแล้ว", text: revoked ? "ออกจากระบบเรียบร้อย" : "ออกจากระบบบนเครื่องนี้แล้ว แต่ไม่สามารถยกเลิกเซสชันบนเซิร์ฟเวอร์ได้", showCloseButton: true, confirmButtonText: "ตกลง" });
   closeTopUserMenu();
   state.supervisor = null;
   state.admins = [];

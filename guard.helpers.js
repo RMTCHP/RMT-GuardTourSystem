@@ -1,7 +1,7 @@
 ﻿// Guard helper functions extracted from app.js
 
 function saveSession(obj) {
-  localStorage.setItem(STORAGE.SESSION, JSON.stringify(obj || {}));
+  localStorage.setItem(STORAGE.SESSION, JSON.stringify({ ...loadSession(), ...(obj || {}) }));
 }
 
 function loadSession() {
@@ -59,7 +59,10 @@ function loadSyncMeta() {
 }
 
 function makeId() {
-  return `Q-${Date.now()}-${Math.floor(Math.random() * 1000000)}`;
+  if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  window.crypto.getRandomValues(bytes);
+  return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
 }
 
 function setText(node, text) {
@@ -192,7 +195,7 @@ function renderRoundTabs(rounds) {
       const prevRound = Number(rounds[idx - 1]);
       locked = !isRoundDone(prevRound);
     }
-    return `<button type="button" class="${active}" data-round="${r}" ${locked ? "disabled" : ""}>\u0e23\u0e2d\u0e1a ${r}</button>`;
+    return `<button type="button" class="${active}" data-round="${r}" aria-pressed="${Number(r) === Number(state.currentRound)}" ${locked ? "disabled" : ""}>\u0e23\u0e2d\u0e1a ${r}</button>`;
   }).join("");
   Array.from(el.roundTabs.querySelectorAll("[data-round]")).forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -276,6 +279,7 @@ function updateActionCardsState() {
   setCardDone(el.actionQrCard, hasQr);
   setCardDone(el.actionGpsCard, hasCheckin);
   setCardDone(el.actionIncidentCard, false);
+  if (el.actionGuidance) el.actionGuidance.textContent = !hasQr ? "เริ่มจากสแกน QR ที่จุดตรวจ" : !hasCheckin ? "สแกนแล้ว กรุณาเช็กตำแหน่งต่อ" : "ตรวจตำแหน่งแล้ว กรุณาบันทึกผล";
 }
 
 function setCardEnabled(node, enabled) {
@@ -318,6 +322,8 @@ function setIncidentMode(mode) {
   state.incidentMode = mode === "HAS" ? "HAS" : "NONE";
   if (el.incidentChoiceNone) el.incidentChoiceNone.classList.toggle("active", state.incidentMode === "NONE");
   if (el.incidentChoiceHas) el.incidentChoiceHas.classList.toggle("active", state.incidentMode === "HAS");
+  if (el.incidentChoiceNone) el.incidentChoiceNone.setAttribute("aria-pressed", String(state.incidentMode === "NONE"));
+  if (el.incidentChoiceHas) el.incidentChoiceHas.setAttribute("aria-pressed", String(state.incidentMode === "HAS"));
   if (el.incidentExtraFields) el.incidentExtraFields.classList.toggle("hidden", state.incidentMode !== "HAS");
   if (state.incidentMode === "HAS") {
     renderIncidentEvidenceList();
@@ -385,7 +391,9 @@ async function openQrScanCard() {
     return;
   }
   if (!window.Swal || !window.Html5Qrcode) {
-    setText(el.checkpointStatus, "อุปกรณ์ไม่รองรับสแกนกล้อง");
+    const message = "โหลดเครื่องมือสแกนไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วเปิดหน้านี้ใหม่";
+    if (window.Swal) await showSwalMessage("error", "เปิดสแกน QR ไม่ได้", message);
+    else window.alert(message);
     return;
   }
 
@@ -434,7 +442,7 @@ async function openQrScanCard() {
         },
         () => {}
       ).catch(() => {
-        setText(el.checkpointStatus, "เปิดกล้องไม่สำเร็จ");
+        if (Swal.isVisible()) Swal.showValidationMessage("เปิดกล้องไม่สำเร็จ กรุณาอนุญาตการใช้กล้องในเบราว์เซอร์ แล้วปิดหน้าต่างนี้และลองใหม่");
       });
     },
     willClose: () => {

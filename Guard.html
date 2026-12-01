@@ -9,6 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@400" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="guard-mobile.css">
   <script src="https://unpkg.com/html5-qrcode" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
   <script src="guard.config.js" defer></script>
@@ -20,25 +21,32 @@
   <main id="appRoot" class="mobile-app">
     <header id="appHeader" class="topbar hidden">
       <div class="topbar-main">
-        <p class="topbar-label">ระบบตรวจรอบ</p>
-        <h1 class="topbar-title">ระบบตรวจรอบ รปภ</h1>
+        <div class="topbar-brand"><span class="material-symbols-outlined" aria-hidden="true">shield_person</span><span>GUARD TOUR</span></div>
+        <h1 class="topbar-title">ระบบตรวจรอบ</h1>
         <p id="todayText" class="topbar-sub"></p>
       </div>
-      <button id="guardBadge" class="guard-badge hidden" type="button" title="เมนูผู้ใช้" aria-label="เมนูผู้ใช้">
+      <button id="guardBadge" class="guard-badge hidden" type="button" title="ออกจากระบบ" aria-label="ออกจากระบบ">
         <div id="guardAvatar" class="guard-avatar">ร</div>
         <div class="guard-meta">
           <strong id="guardNameText">เจ้าหน้าที่</strong>
+          <span>ออกจากระบบ</span>
         </div>
       </button>
     </header>
+
+    <div class="queue-status" role="region" aria-label="สถานะการส่งข้อมูล">
+      <div id="queueBanner" class="hint" role="status" aria-live="polite"></div>
+      <div id="queueDetails" class="queue-details"></div>
+      <button id="syncNowBtn" type="button" class="btn btn-soft queue-sync" hidden>ส่งรายการค้าง</button>
+    </div>
 
     <section id="view-shifts" class="screen active">
       <div class="panel">
         <div class="panel-head">
           <h2>เส้นทางของฉันวันนี้</h2>
-          <button id="logoutBtn" class="icon-btn" title="ออกจากระบบ" aria-label="ออกจากระบบ">⎋</button>
+          <button id="logoutBtn" class="icon-btn" title="ออกจากระบบ" aria-label="ออกจากระบบ"><span class="material-symbols-outlined" aria-hidden="true">logout</span></button>
         </div>
-        <p class="hint">ระบบจะแสดงงานที่ถูก Assign ตามวันและกะของ รปภ อัตโนมัติ</p>
+        <p class="hint section-description">กะที่ได้รับมอบหมายจะแสดงที่นี่โดยอัตโนมัติ</p>
         <div id="shiftList" class="shift-cards"></div>
       </div>
     </section>
@@ -55,6 +63,7 @@
           </button>
         </div>
 
+        <div class="progress-heading"><div><span class="progress-caption">ภาพรวมการตรวจ</span><h3>ความคืบหน้าของกะ</h3></div><span class="material-symbols-outlined" aria-hidden="true">route</span></div>
         <div class="kpi-row">
           <div class="kpi-card">
             <span>ทั้งหมด</span>
@@ -65,9 +74,10 @@
             <strong id="statDone">0</strong>
           </div>
         </div>
+        <div id="tourProgress" class="tour-progress" role="progressbar" aria-label="ความคืบหน้ารอบตรวจ" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="tourProgressFill"></span></div>
 
         <div id="checkpointListPanel" class="step-card">
-          <h3>รายการจุดตรวจ</h3>
+          <div class="section-heading"><div><h3>รายการจุดตรวจ</h3><p>เลือกรอบและจุดที่ต้องการตรวจ</p></div><span class="material-symbols-outlined" aria-hidden="true">location_on</span></div>
           <div id="roundTabs" class="chips"></div>
           <div id="checkpointList" class="checkpoint-list"></div>
         </div>
@@ -78,17 +88,19 @@
           <div id="quickActionCards" class="quick-grid">
             <button id="actionQrCard" type="button" class="quick-card">
               <span class="quick-icon material-symbols-outlined">qr_code_scanner</span>
-              <span class="quick-title">สแกน QR</span>
+              <span class="quick-title">สแกน QR</span><span class="quick-sub">ขั้นตอนที่ 1</span>
             </button>
             <button id="actionGpsCard" type="button" class="quick-card">
               <span class="quick-icon material-symbols-outlined">my_location</span>
-              <span class="quick-title">Check in</span>
+              <span class="quick-title">เช็กตำแหน่ง</span><span class="quick-sub">ขั้นตอนที่ 2</span>
             </button>
             <button id="actionIncidentCard" type="button" class="quick-card">
               <span class="quick-icon material-symbols-outlined">warning</span>
-              <span class="quick-title">แจ้งเหตุ</span>
+              <span class="quick-title">บันทึกผล</span><span class="quick-sub">ขั้นตอนที่ 3</span>
             </button>
           </div>
+
+          <p id="actionGuidance" class="hint action-guidance" aria-live="polite"></p>
 
           <div id="detailGpsPhoto" class="step-card hidden">
             <h3>Check in</h3>
@@ -97,15 +109,16 @@
           </div>
 
           <div id="detailIncident" class="step-card hidden">
-            <h3>ยืนยันจุดตรวจ / แจ้งเหตุ</h3>
+            <h3>พบเหตุผิดปกติหรือไม่</h3>
+            <p class="hint">เลือกผลการตรวจ แล้วกดยืนยันเพื่อบันทึก</p>
             <div class="incident-choice-row">
               <button id="incidentChoiceNone" type="button" class="incident-choice-card active">
                 <span class="incident-choice-icon material-symbols-outlined">task_alt</span>
-                <span class="incident-choice-text">ไม่มี</span>
+                <span class="incident-choice-text">ไม่พบเหตุ</span>
               </button>
               <button id="incidentChoiceHas" type="button" class="incident-choice-card">
                 <span class="incident-choice-icon material-symbols-outlined">warning</span>
-                <span class="incident-choice-text">มี</span>
+                <span class="incident-choice-text">พบเหตุผิดปกติ</span>
               </button>
             </div>
             <div id="incidentExtraFields" class="hidden">
@@ -119,6 +132,7 @@
               <div id="incidentEvidenceList" class="incident-evidence-list"></div>
               <input id="incidentPhotoInput" type="file" accept="image/*" capture="environment" class="hidden">
             </div>
+            <p id="incidentStatus" class="hint" role="status" aria-live="polite"></p>
             <button id="submitIncidentBtn" class="btn btn-warning">ยืนยันและบันทึก</button>
           </div>
         </div>
@@ -129,16 +143,16 @@
     <section id="view-dashboard" class="screen">
       <div class="panel">
         <div class="panel-head">
-          <h2>สรุปงาน</h2>
+          <div><h2>สรุปงาน</h2><p class="section-description">ภาพรวมผลการตรวจของคุณ</p></div>
         </div>
 
         <div id="dashboardList" class="shift-cards"></div>
       </div>
     </section>
 
-    <nav id="bottomNav" class="bottom-nav hidden">
-      <button id="navTour" class="nav-btn active" disabled>ตรวจสอบ</button>
-      <button id="navDashboard" class="nav-btn">สรุป</button>
+    <nav id="bottomNav" class="bottom-nav hidden" aria-label="เมนูหลัก">
+      <button id="navTour" type="button" class="nav-btn active" disabled aria-current="page"><span class="material-symbols-outlined" aria-hidden="true">route</span><span>ตรวจรอบ</span></button>
+      <button id="navDashboard" type="button" class="nav-btn"><span class="material-symbols-outlined" aria-hidden="true">monitoring</span><span>สรุปงาน</span></button>
     </nav>
   </main>
 </body>

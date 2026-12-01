@@ -1,4 +1,4 @@
-const API_URL = "https://script.google.com/macros/s/AKfycbyAmnKZikesQN8uHEKZQKUZ1nzjl1h0ZBHAy6eGKahqQK8dNNI4Pyopn73DAzDNU6g/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbyrTCcRNDlX6clG0DHj_TgsByqTM1tNsBeCTAXckxsvQh05QkrCpRakrJcJOoXLzgo/exec";
 const GUARD_SESSION_KEY = "guardtour.session";
 const ADMIN_SESSION_KEY = "guardtour.supervisor.session";
 
@@ -8,13 +8,17 @@ window.addEventListener("DOMContentLoaded", () => {
   const loginBtn = document.getElementById("loginBtn");
   if (!usernameInput || !passwordInput || !loginBtn) return;
 
-  loginBtn.addEventListener("click", () => handleLogin(usernameInput, passwordInput));
-  [usernameInput, passwordInput].forEach((input) => input.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      handleLogin(usernameInput, passwordInput);
+  const form = document.getElementById("loginForm");
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (loginBtn.disabled) return;
+    loginBtn.disabled = true;
+    try {
+      await handleLogin(usernameInput, passwordInput);
+    } finally {
+      loginBtn.disabled = false;
     }
-  }));
+  });
 });
 
 async function handleLogin(usernameInput, passwordInput) {
@@ -22,22 +26,32 @@ async function handleLogin(usernameInput, passwordInput) {
   const password = String(passwordInput.value || "");
   if (!username) {
     await showMessage("warning", "กรุณากรอกชื่อผู้ใช้", "โปรดกรอกชื่อผู้ใช้ก่อนเข้าสู่ระบบ");
+    usernameInput.focus();
     return;
   }
   if (!password) {
     await showMessage("warning", "กรุณากรอกรหัสผ่าน", "โปรดกรอกรหัสผ่านก่อนเข้าสู่ระบบ");
+    passwordInput.focus();
     return;
   }
+
+  const confirmed = window.Swal
+    ? (await Swal.fire({ title: "ยืนยันการเข้าสู่ระบบ", text: `เข้าสู่ระบบด้วยชื่อผู้ใช้ ${username}`, icon: "question", showCancelButton: true, showCloseButton: true, confirmButtonText: "เข้าสู่ระบบ", cancelButtonText: "ยกเลิก" })).isConfirmed
+    : window.confirm("ยืนยันการเข้าสู่ระบบ?");
+  if (!confirmed) return;
 
   showLoading();
 
   try {
     const loginResult = await callApi("identifyLogin", { username, password });
+    if (!loginResult || !loginResult.token) throw new Error("ระบบยังไม่ได้ติดตั้ง API รุ่นที่รองรับการตรวจสิทธิ์");
+    if (!loginResult || !loginResult.token) throw new Error("ระบบยังไม่ได้ติดตั้ง API รุ่นที่รองรับการตรวจสิทธิ์");
     clearStoredSessions();
 
     if (String(loginResult?.role || "").toLowerCase() === "admin" && loginResult.user) {
       localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify({
         supervisor_id: loginResult.user.supervisor_id || "",
+        token: loginResult.token,
         username: loginResult.user.username || username,
         name: loginResult.user.name || "",
         email: loginResult.user.email || ""
@@ -50,6 +64,7 @@ async function handleLogin(usernameInput, passwordInput) {
     if (String(loginResult?.role || "").toLowerCase() === "guard" && loginResult.user) {
       localStorage.setItem(GUARD_SESSION_KEY, JSON.stringify({
         guardId: loginResult.user.guard_id || "",
+        token: loginResult.token,
         username: loginResult.user.username || username,
         activeShiftId: ""
       }));
@@ -105,12 +120,16 @@ function showLoading() {
 }
 
 async function showMessage(icon, title, text) {
-  if (!window.Swal) return;
+  if (!window.Swal) {
+    window.alert(`${title}\n${text}`);
+    return;
+  }
   await Swal.fire({
     icon,
     title,
     text,
     confirmButtonText: "ตกลง",
+    showCloseButton: true,
     customClass: {
       popup: "guard-swal",
       title: "guard-swal-title",

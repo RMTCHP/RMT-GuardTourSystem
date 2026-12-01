@@ -11,11 +11,7 @@
     console.warn("อุปกรณ์ออฟไลน์: บันทึกคิวไว้ก่อน แล้วซิงก์ภายหลังได้");
   }
 
-  const guardIdFromUrl = readQueryParam("guardId");
-  if (guardIdFromUrl) {
-    saveSession({ guardId: guardIdFromUrl, activeShiftId: "" });
-    clearQueryString();
-  }
+  clearQueryString();
 
   hideGuardHeader();
   state.suppressLoading = true;
@@ -28,8 +24,8 @@ function bindElements() {
     "appRoot", "appHeader", "todayText", "guardBadge", "guardAvatar", "guardNameText", "guardIdText",
     "view-shifts", "view-tour", "view-dashboard",
     "logoutBtn", "shiftList", "tourTitle", "tourRoundSummary",
-    "dbShiftTotal", "dbRoundProgress", "dbCheckedTotal", "dbIncidentTotal", "dashboardList", "syncNowBtn",
-    "statTotal", "statDone", "qrReader", "manualQr",
+    "dbShiftTotal", "dbRoundProgress", "dbCheckedTotal", "dbIncidentTotal", "dashboardList", "syncNowBtn", "queueBanner", "queueDetails", "actionGuidance",
+    "statTotal", "statDone", "tourProgress", "tourProgressFill", "qrReader", "manualQr",
     "actionQrCard", "actionGpsCard", "actionIncidentCard",
     "gpsBtn", "gpsText",
     "checkpointRemark", "submitCheckpointBtn", "checkpointStatus",
@@ -101,6 +97,11 @@ function bindEvents() {
   window.addEventListener("offline", () => {
     refreshQueueBanner();
   });
+  window.addEventListener("beforeunload", (event) => {
+    if (!Object.keys(state.pendingAttempts).length) return;
+    event.preventDefault();
+    event.returnValue = "";
+  });
 
   if (el.incidentPhotoInput) {
     el.incidentPhotoInput.addEventListener("change", async (e) => {
@@ -138,7 +139,7 @@ function bindEvents() {
 
 async function restoreSession() {
   const session = loadSession();
-  if (!session.guardId) {
+  if (!session.guardId || !session.token) {
     state.suppressLoading = false;
     if (window.Swal) Swal.close();
     window.location.href = "index.html";
@@ -151,19 +152,20 @@ async function restoreSession() {
     renderShiftList();
     renderDashboard();
     await openAssignedRouteOrFallback(session.activeShiftId);
+    if (navigator.onLine && state.queue.length) await syncQueue(false);
     state.suppressLoading = false;
     if (window.Swal) Swal.close();
   } catch (err) {
-    clearSession();
     state.suppressLoading = false;
     if (window.Swal) Swal.close();
-    await showSwalMessage("error", "เข้าสู่ระบบไม่สำเร็จ", `กู้คืนเซสชันไม่สำเร็จ: ${err.message}`);
+    if (/เซสชันหมดอายุ|บัญชีผู้ใช้ไม่พร้อมใช้งาน/.test(err.message || "")) clearSession();
+    await showSwalMessage("error", "เปิดงานไม่ได้", `ต้องเชื่อมต่ออินเทอร์เน็ตเพื่อโหลดกะก่อนเริ่มตรวจ ข้อมูลค้างส่งยังอยู่ในเครื่อง (${err.message})`);
     window.location.href = "index.html";
   }
 }
 async function confirmLogout() {
   if (!window.Swal) {
-    onLogout();
+    if (window.confirm("ต้องการออกจากระบบใช่หรือไม่")) await onLogout();
     return;
   }
   const result = await Swal.fire({
@@ -182,10 +184,13 @@ async function confirmLogout() {
     },
     buttonsStyling: false
   });
-  if (result.isConfirmed) onLogout();
+  if (result.isConfirmed) await onLogout();
 }
 
-function onLogout() {
+async function onLogout() {
+  let revoked = true;
+  try { await callApi("logout"); } catch (_) { revoked = false; }
+  await showSwalMessage(revoked ? "success" : "warning", "ออกจากระบบแล้ว", revoked ? "ออกจากระบบเรียบร้อย" : "ออกจากระบบบนเครื่องนี้แล้ว แต่ไม่สามารถยกเลิกเซสชันบนเซิร์ฟเวอร์ได้");
   stopQrScanner();
   state.guard = null;
   state.shifts = [];
@@ -401,6 +406,9 @@ function refreshStats() {
   const doneRounds = rounds.filter((r) => isRoundDone(r)).length;
   el.statTotal.textContent = `${totalRounds} \u0e23\u0e2d\u0e1a`;
   el.statDone.textContent = `${doneRounds} \u0e23\u0e2d\u0e1a`;
+  const percentage = totalRounds ? Math.round(doneRounds / totalRounds * 100) : 0;
+  if (el.tourProgress) el.tourProgress.setAttribute("aria-valuenow", String(percentage));
+  if (el.tourProgressFill) el.tourProgressFill.style.width = `${percentage}%`;
   if (el.tourRoundSummary) {
     el.tourRoundSummary.textContent = `กะนี้ต้องตรวจทั้งหมด ${totalRounds} รอบ`;
   }
@@ -568,7 +576,7 @@ function captureGps() {
 }
 
 async function onSubmitIncident() {
-  if (!state.activeShift || !state.guard) return;
+  if (!state.activeShift || !state.guard || el.submitIncidentBtn.disabled) return;
   const selectedItem = getSelectedPlanItem();
   if (!selectedItem) {
     setText(el.incidentStatus, "กรุณาเลือกจุดตรวจก่อน");
@@ -614,6 +622,12 @@ async function onSubmitIncident() {
     return;
   }
 
+  const confirmed = window.Swal
+    ? (await Swal.fire({ icon: "question", title: "ยืนยันการบันทึก", text: "ต้องการบันทึกผลการตรวจจุดนี้ใช่หรือไม่", showCancelButton: true, showCloseButton: true, confirmButtonText: "บันทึก", cancelButtonText: "ยกเลิก" })).isConfirmed
+    : window.confirm("ต้องการบันทึกผลการตรวจจุดนี้ใช่หรือไม่");
+  if (!confirmed) return;
+  el.submitIncidentBtn.disabled = true;
+
   const incidentDetailText = evidenceItems
     .map((item, index) => `ชุดที่ ${index + 1}: ${String(item.comment || "").trim()}`)
     .join("\n");
@@ -621,40 +635,53 @@ async function onSubmitIncident() {
     ? evidenceItems[0].photo
     : createCheckinProofImage_(state.gps);
 
-  const checkpointPayload = {
+  const attemptKey = `${state.guard.guard_id}|${state.activeShift.shift_id}|${state.selectedPlanKey}`;
+  const previousAttempt = state.pendingAttempts[attemptKey];
+  const checkpointPayload = previousAttempt ? previousAttempt.checkpoint : {
+    request_id: makeId(),
+    recorded_at: new Date().toISOString(),
     shift_id: state.activeShift.shift_id,
     guard_id: state.guard.guard_id,
+    checkpoint_id: selectedItem.checkpoint_id,
     qr_text_scanned: qrText,
     gps_lat: state.gps.lat,
     gps_lng: state.gps.lng,
     photo_url: checkpointPhoto,
     remark: hasAbnormal ? `[มีเหตุ] ${incidentDetailText}` : "ไม่มีเหตุผิดปกติ"
   };
+  const incidentPayload = previousAttempt ? previousAttempt.incident : (hasAbnormal ? {
+    request_id: checkpointPayload.request_id,
+    recorded_at: checkpointPayload.recorded_at,
+    shift_id: checkpointPayload.shift_id,
+    guard_id: checkpointPayload.guard_id,
+    type: "ABNORMAL",
+    detail: incidentDetailText,
+    photo_url: evidenceItems[0].photo || checkpointPhoto,
+    photo_sets: evidenceItems.map((item, index) => ({ seq_no: index + 1, comment: String(item.comment || "").trim(), photo_url: String(item.photo || "").trim() })),
+    severity: "MEDIUM"
+  } : null);
+  state.pendingAttempts[attemptKey] = { checkpoint: checkpointPayload, incident: incidentPayload };
 
+  let checkpointSaved = false;
   try {
     setText(el.incidentStatus, "กำลังบันทึกจุดตรวจ...");
     const checkpointRes = await callApi("submitCheckpoint", { payload: checkpointPayload });
-    await showCheckpointResultSwal(checkpointRes, selectedItem);
+    checkpointSaved = true;
+    if (!["ONTIME", "LATE"].includes(String(checkpointRes.status || "").toUpperCase())) {
+      await showCheckpointResultSwal(checkpointRes, selectedItem);
+      delete state.pendingAttempts[attemptKey];
+      clearCheckpointDraft();
+      setText(el.incidentStatus, "ผลตรวจไม่ผ่าน กรุณาตรวจตำแหน่งและสแกนใหม่ก่อนบันทึกเหตุ");
+      return;
+    }
 
-    if (hasAbnormal) {
-      const incidentPayload = {
-        shift_id: state.activeShift.shift_id,
-        guard_id: state.guard.guard_id,
-        type: "ABNORMAL",
-        detail: incidentDetailText,
-        photo_url: evidenceItems[0].photo || checkpointPhoto,
-        photo_sets: evidenceItems.map((item, index) => ({
-          seq_no: index + 1,
-          comment: String(item.comment || "").trim(),
-          photo_url: String(item.photo || "").trim()
-        })),
-        severity: "MEDIUM"
-      };
+    if (incidentPayload) {
       const incidentRes = await callApi("submitIncident", { payload: incidentPayload });
       setText(el.incidentStatus, `บันทึกสำเร็จ และแจ้งเหตุแล้ว (${incidentRes.incident_id})`);
     } else {
       setText(el.incidentStatus, `บันทึกสำเร็จ (${checkpointRes.status || "OK"})`);
     }
+    await showCheckpointResultSwal(checkpointRes, selectedItem);
 
     if (checkpointRes && checkpointRes.checkpoint_id) {
       const key = String(checkpointRes.checkpoint_id);
@@ -672,28 +699,28 @@ async function onSubmitIncident() {
     if (isDashboardVisible()) await loadGuardDashboardSummary(true);
     clearIncidentDraft();
     clearCheckpointDraft();
+    delete state.pendingAttempts[attemptKey];
   } catch (err) {
-    enqueueAction("submitCheckpoint", { payload: checkpointPayload });
-    if (hasAbnormal) {
-      enqueueAction("submitIncident", {
-        payload: {
-          shift_id: state.activeShift.shift_id,
-          guard_id: state.guard.guard_id,
-          type: "ABNORMAL",
-          detail: incidentDetailText,
-          photo_url: evidenceItems[0].photo || checkpointPhoto,
-          photo_sets: evidenceItems.map((item, index) => ({
-            seq_no: index + 1,
-            comment: String(item.comment || "").trim(),
-            photo_url: String(item.photo || "").trim()
-          })),
-          severity: "MEDIUM"
-        }
-      });
+    const pending = [];
+    if (!checkpointSaved) pending.push({ action: "submitCheckpoint", payload: { payload: checkpointPayload } });
+    if (incidentPayload) {
+      pending.push({ action: "submitIncident", payload: { payload: incidentPayload } });
     }
-    setText(el.incidentStatus, `ส่งไม่สำเร็จ: บันทึกคิวออฟไลน์แล้ว (${err.message})`);
-    clearIncidentDraft();
-    clearCheckpointDraft();
+    try {
+      const additions = pending.map(item => ({ ...item, id: makeId(), createdAt: new Date().toISOString() }));
+      const next = state.queue.concat(additions);
+      saveQueue(next);
+      state.queue = next;
+      delete state.pendingAttempts[attemptKey];
+      refreshQueueBanner();
+      await showSwalMessage("warning", "มีรายการรอส่ง", `เก็บรายการในเครื่องแล้ว กรุณาส่งอีกครั้งเมื่อเชื่อมต่อได้ (${err.message})`);
+      clearIncidentDraft();
+      clearCheckpointDraft();
+    } catch (storageErr) {
+      await showSwalMessage("error", "เก็บรายการไม่สำเร็จ", "พื้นที่จัดเก็บในเครื่องอาจเต็ม กรุณาอย่าปิดหน้านี้ และกดบันทึกอีกครั้งเพื่อส่งข้อมูลชุดเดิม หรือติดต่อผู้ดูแล");
+    }
+  } finally {
+    el.submitIncidentBtn.disabled = false;
   }
 }
 
@@ -738,20 +765,43 @@ async function syncQueue(showMessage) {
   }
 
   state.syncing = true;
+  refreshQueueBanner();
   let success = 0;
   const rest = [];
+  let lastError = "";
+  const blockedGroups = new Set();
 
   for (const item of state.queue) {
+    const data = item.payload && item.payload.payload;
+    const owner = String(data && data.guard_id || "");
+    const group = `${owner}|${data && data.request_id || item.id || "legacy"}`;
+    if (blockedGroups.has(group)) { item.lastError = lastError || "รายการที่เกี่ยวข้องยังส่งไม่สำเร็จ"; rest.push(item); continue; }
     try {
-      await callApi(item.action, item.payload);
+      if (!data || String(data.guard_id) !== String(state.guard && state.guard.guard_id)) throw new Error("รายการเป็นของผู้ใช้อื่น กรุณาเข้าสู่ระบบด้วยบัญชีเจ้าของรายการ");
+      if (!data.request_id || (item.action === "submitCheckpoint" && !data.checkpoint_id)) throw new Error("รายการเก่าไม่รองรับการส่งอัตโนมัติ กรุณาติดต่อผู้ดูแล");
+      const result = await callApi(item.action, item.payload);
       success += 1;
-    } catch (_) {
+      if (item.action === "submitCheckpoint" && !["ONTIME", "LATE"].includes(String(result && result.status || "").toUpperCase())) {
+        blockedGroups.add(group);
+        lastError = "ผลตรวจจุดไม่ผ่าน กรุณาติดต่อผู้ดูแลเพื่อจัดการรายการแจ้งเหตุ";
+      }
+    } catch (err) {
+      lastError = err.message || "ส่งข้อมูลไม่สำเร็จ";
+      item.lastError = lastError;
       rest.push(item);
+      blockedGroups.add(group);
     }
   }
 
-  state.queue = rest;
-  saveQueue(state.queue);
+  try {
+    saveQueue(rest);
+    state.queue = rest;
+  } catch (err) {
+    state.syncing = false;
+    refreshQueueBanner();
+    if (showMessage) await showSwalMessage("error", "อัปเดตคิวไม่สำเร็จ", "รายการเดิมยังอยู่ในเครื่อง กรุณาลองส่งอีกครั้ง");
+    return;
+  }
 
   state.lastSync = fmtDateTimeLocal(new Date());
   saveSyncMeta({ lastSync: state.lastSync });
@@ -768,8 +818,8 @@ async function syncQueue(showMessage) {
     }
   }
 
-  if (showMessage && success > 0) {
-    await showSwalMessage("success", "ซิงก์ข้อมูลสำเร็จ", `ส่งข้อมูลสำเร็จ ${success} รายการ`);
+  if (showMessage) {
+    await showSwalMessage(rest.length ? "warning" : "success", rest.length ? "ยังมีรายการรอส่ง" : "ซิงก์ข้อมูลสำเร็จ", `ส่งสำเร็จ ${success} รายการ คงเหลือ ${rest.length} รายการ${lastError ? `: ${lastError}` : ""}`);
   }
 }
 
@@ -791,7 +841,7 @@ async function callApi(action, payload = {}) {
   let response;
 
   try {
-    const body = JSON.stringify({ action, ...payload });
+    const body = JSON.stringify({ action, ...payload, token: loadSession().token || "" });
     response = await fetch(API_URL, {
       method: "POST",
       body
@@ -855,6 +905,8 @@ function setNavActive(view) {
 
   ["navTour", "navDashboard"].forEach((id) => {
     el[id].classList.toggle("active", id === map[view]);
+    if (id === map[view]) el[id].setAttribute("aria-current", "page");
+    else el[id].removeAttribute("aria-current");
   });
 
   el.navTour.disabled = !state.activeShift;

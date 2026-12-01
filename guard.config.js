@@ -1,4 +1,4 @@
-const API_URL = "https://script.google.com/macros/s/AKfycbyAmnKZikesQN8uHEKZQKUZ1nzjl1h0ZBHAy6eGKahqQK8dNNI4Pyopn73DAzDNU6g/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbyrTCcRNDlX6clG0DHj_TgsByqTM1tNsBeCTAXckxsvQh05QkrCpRakrJcJOoXLzgo/exec";
 
 const STORAGE = {
   SESSION: "guardtour.session",
@@ -28,6 +28,7 @@ const state = {
   doneCheckpointCounter: {},
   scanner: null,
   queue: [],
+  pendingAttempts: {},
   syncing: false,
   lastSync: "-",
   suppressLoading: false,

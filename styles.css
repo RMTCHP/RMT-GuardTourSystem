@@ -1799,3 +1799,27 @@ input:focus, textarea:focus, select:focus {
   }
 }
 
+
+/* Shared usability refinements */
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #168379; outline-offset: 3px; }
+button:disabled { cursor: not-allowed; }
+.auth-v2-btn:disabled { opacity: .55; box-shadow: none; }
+.gateway-form-title { margin: 0 0 4px; color: #0f2f4e; font-size: 1.3rem; }
+.gateway-form-copy { margin: 0 0 20px; color: #40566e; line-height: 1.5; }
+.gateway-hero-copy { white-space: normal; }
+.guard-theme .nav-btn, .guard-theme .icon-btn { min-height: 44px; }
+.guard-theme .nav-btn.active:disabled { opacity: 1; }
+@media (min-width: 900px) {
+  html { height: auto; overflow: auto; }
+  body:not(.guard-theme) { height: auto; overflow: auto; }
+  .gateway-shell { height: auto; min-height: 100dvh; overflow: visible; }
+  .gateway-stage, .gateway-grid { height: auto; }
+  .gateway-hero { min-height: 540px; height: auto; }
+  .gateway-login-stack { height: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+.queue-status { margin: 0 16px 8px; }
+.queue-sync[hidden] { display: none; }
+.queue-sync { min-height: 44px; }

@@ -251,7 +251,25 @@ function computeRoundProgressByCounter(shift, counterMap) {
 }
 
 function refreshQueueBanner() {
-  // Queue runs in background; no dashboard KPI card for queue/sync anymore.
+  const count = state.queue.length;
+  const banner = document.querySelector(".queue-status");
+  if (banner) banner.hidden = !count;
+  if (el.queueBanner) el.queueBanner.textContent = count ? `มีรายการรอส่ง ${count} รายการ กรุณาเชื่อมต่ออินเทอร์เน็ตและกดส่งรายการค้าง` : "ไม่มีรายการรอส่ง";
+  if (el.queueDetails) {
+    el.queueDetails.replaceChildren();
+    state.queue.forEach(item => {
+      const data = item.payload && item.payload.payload || {};
+      const owner = String(data.guard_id || "ไม่ทราบผู้ใช้");
+      const reason = item.lastError || (state.guard && owner !== String(state.guard.guard_id) ? "ต้องเข้าสู่ระบบด้วยบัญชีเจ้าของรายการ" : "รอส่ง");
+      const row = document.createElement("p");
+      row.textContent = `${item.action === "submitIncident" ? "แจ้งเหตุ" : "จุดตรวจ"} · ${owner}: ${reason}`;
+      el.queueDetails.appendChild(row);
+    });
+  }
+  if (el.syncNowBtn) {
+    el.syncNowBtn.hidden = !count;
+    el.syncNowBtn.disabled = state.syncing || !navigator.onLine;
+  }
 }
 
 function invalidateGuardSummaryCache() {
