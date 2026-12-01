@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="th">
 <head>
   <meta charset="utf-8">
@@ -6,11 +6,11 @@
   <title>เข้าสู่ระบบ Guard Tour</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@400" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
-  <script src="login-gateway.js" defer></script>
+  <script src="login-gateway.js?v=20261201-2" defer></script>
 </head>
 <body>
   <main class="gateway-shell">
@@ -48,7 +48,9 @@
             </div>
           </header>
 
-          <div class="auth-v2-card gateway-card">
+          <form id="loginForm" class="auth-v2-card gateway-card" novalidate>
+            <h2 class="gateway-form-title">เข้าสู่ระบบ</h2>
+            <p class="gateway-form-copy">กรอกข้อมูลบัญชีเพื่อเริ่มใช้งาน</p>
             <label for="username" class="auth-v2-label">ชื่อผู้ใช้</label>
             <div class="auth-v2-input-wrap">
               <span class="material-symbols-outlined auth-v2-input-icon">badge</span>
@@ -59,11 +61,11 @@
               <span class="material-symbols-outlined auth-v2-input-icon">lock</span>
               <input id="password" type="password" placeholder="กรอกรหัสผ่าน" autocomplete="current-password">
             </div>
-            <button id="loginBtn" class="auth-v2-btn" type="button">
+            <button id="loginBtn" class="auth-v2-btn" type="submit">
               <span class="material-symbols-outlined">login</span>
               <span>เข้าสู่ระบบ</span>
             </button>
-          </div>
+          </form>
 
           <footer class="auth-v2-footer gateway-login-footer">
             <div class="auth-v2-help-btn" aria-label="site-name">

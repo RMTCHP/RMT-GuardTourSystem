@@ -8,8 +8,9 @@ window.addEventListener("DOMContentLoaded", () => {
   const loginBtn = document.getElementById("loginBtn");
   if (!usernameInput || !passwordInput || !loginBtn) return;
 
-  const form = document.getElementById("loginForm");
-  form.addEventListener("submit", async (event) => {
+  const form = document.getElementById("loginForm") || loginBtn.form;
+  const loginTarget = form || loginBtn;
+  loginTarget.addEventListener(form ? "submit" : "click", async (event) => {
     event.preventDefault();
     if (loginBtn.disabled) return;
     loginBtn.disabled = true;
@@ -44,7 +45,6 @@ async function handleLogin(usernameInput, passwordInput) {
 
   try {
     const loginResult = await callApi("identifyLogin", { username, password });
-    if (!loginResult || !loginResult.token) throw new Error("ระบบยังไม่ได้ติดตั้ง API รุ่นที่รองรับการตรวจสิทธิ์");
     if (!loginResult || !loginResult.token) throw new Error("ระบบยังไม่ได้ติดตั้ง API รุ่นที่รองรับการตรวจสิทธิ์");
     clearStoredSessions();
 
