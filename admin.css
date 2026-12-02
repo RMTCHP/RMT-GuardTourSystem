@@ -417,6 +417,22 @@ select {
   margin-bottom: 14px;
 }
 
+#panel-overview .dashboard-heading { margin: 4px 0 18px; }
+#panel-overview .dashboard-heading h1 { margin: 0 0 4px; color: #143451; font-size: 1.65rem; line-height: 1.3; }
+#panel-overview .dashboard-heading p { margin: 0; color: #526b80; font-size: .9rem; }
+#panel-overview #dashboardStatus { margin: 0 0 14px; color: #526b80; font-size: .83rem; }
+#panel-overview #dashboardStatus:empty { display: none; }
+#panel-overview .kpi-card { padding: 18px; box-shadow: none; }
+#panel-overview .kpi-head { margin-bottom: 12px; }
+#panel-overview .kpi-icon { width: 38px; height: 38px; border-radius: 10px; background: #e8f4f5; color: #147a80; }
+#panel-overview .kpi-card strong { font-size: 1.9rem; line-height: 1.2; }
+#panel-overview .kpi-unit { margin-left: 7px; color: #61758a; font-size: .8rem; }
+#panel-overview .kpi-note { display: block; color: #61758a; margin-top: 5px; font-size: .78rem; }
+#panel-overview .chart-caption, #panel-overview .chart-footnote { color: #536b7e; font-size: .8rem; line-height: 1.5; margin: 0 0 10px; }
+#panel-overview .chart-footnote { margin: 10px 0 0; }
+#panel-overview .chart-box { padding: 18px; box-shadow: none; }
+#panel-overview .chart-box h3 { color: #193c58; margin: 0 0 4px; font-size: 1rem; }
+
 .kpi-card {
   background: var(--surface);
   border: 1px solid var(--line);

@@ -19,6 +19,8 @@
     el.kpiChecked.textContent = String(kpi.total_checked_points || 0);
     el.kpiGuards.textContent = String(kpi.total_guards || 0);
     el.kpiIncidents.textContent = String(kpi.total_incidents || 0);
+    const progressNote = document.getElementById("kpiProgressNote");
+    if (progressNote) progressNote.textContent = Number(kpi.total_points || 0) > 0 ? `จากแผน ${Number(kpi.total_points)} จุด` : "ยังไม่มีแผนจุดตรวจ";
 
     renderSummary(snapshot.summaryRows || []);
     renderIncidents(snapshot.incidents || []);
@@ -581,31 +583,29 @@ function detectDashboardShiftType(row) {
 
 function renderDashboardCharts(snapshot, dateYmd) {
   const analytics = buildTodayChartAnalytics(snapshot, dateYmd);
-  el.chartCompliance.setAttribute("aria-label", `สถานะการตรวจ ตรงเวลา ${analytics.today.ontime} ช้า ${analytics.today.late} คงเหลือ ${analytics.today.missed} ผิดจุดหรือพิกัด ${analytics.today.invalid}`);
-  el.chartOperations.setAttribute("aria-label", analytics.byGuard.length ? `ผลงานราย รปภ: ${analytics.byGuard.map(x => `${x.guard} ตรวจแล้ว ${x.checked} เหตุผิดปกติ ${x.incidents}`).join("; ")}` : "ไม่มีข้อมูลผลงานราย รปภ");
+  const checked = analytics.today.ontime + analytics.today.late;
+  el.chartCompliance.setAttribute("aria-label", `ความคืบหน้าการตรวจ ตรวจแล้ว ${checked} คงเหลือตามแผน ${analytics.today.missed} รายการผิดจุดหรือพิกัด ${analytics.today.invalid}`);
+  el.chartOperations.setAttribute("aria-label", analytics.byGuard.length ? `การตรวจราย รปภ: ${analytics.byGuard.map(x => `${x.guard} ตรวจผ่าน ${x.checked} รายการ`).join("; ")}` : "ไม่มีข้อมูลผลงานราย รปภ");
   el.chartShiftType.setAttribute("aria-label", analytics.byHour.length ? `กิจกรรมรายชั่วโมง: ${analytics.byHour.map(x => `${x.hour} จุดตรวจ ${x.total} เหตุ ${x.incidents}`).join("; ")}` : "ไม่มีข้อมูลกิจกรรมรายชั่วโมง");
+  const progressNote = document.getElementById("chartProgressNote");
+  if (progressNote) progressNote.textContent = checked + analytics.today.missed ? `ตรวจแล้ว ${checked} จาก ${checked + analytics.today.missed} จุด · รายการผิดจุดหรือพิกัด ${analytics.today.invalid} รายการ` : `ยังไม่มีแผนจุดตรวจ · รายการผิดจุดหรือพิกัด ${analytics.today.invalid} รายการ`;
   if (!window.Chart) return;
   const dateLabel = formatDashboardDateLabel(dateYmd);
   const complianceTitle = document.getElementById("chartComplianceTitle");
   const operationsTitle = document.getElementById("chartOperationsTitle");
   const activityTitle = document.getElementById("chartActivityTitle");
-  if (complianceTitle) complianceTitle.textContent = `สถานะการตรวจ: ${dateLabel}`;
-  if (operationsTitle) operationsTitle.textContent = `ผลงานราย รปภ: ${dateLabel}`;
+  if (complianceTitle) complianceTitle.textContent = `ความคืบหน้าการตรวจ · ${dateLabel}`;
+  if (operationsTitle) operationsTitle.textContent = `การตรวจราย รปภ. · ${dateLabel}`;
   if (activityTitle) activityTitle.textContent = `กิจกรรมตามช่วงเวลา: ${dateLabel}`;
 
   upsertChart("compliance", el.chartCompliance, {
     type: "doughnut",
     data: {
-      labels: ["ตรวจตรงเวลา", "ตรวจช้า", "คงเหลือ", "ผิดจุด/พิกัด"],
+      labels: ["ตรวจแล้ว", "คงเหลือตามแผน"],
       datasets: [{
         label: "จำนวนจุด",
-        data: [
-          analytics.today.ontime,
-          analytics.today.late,
-          analytics.today.missed,
-          analytics.today.invalid
-        ],
-        backgroundColor: ["#2a9d8f", "#f4a261", "#e76f51", "#8d5cf6"],
+        data: [checked, analytics.today.missed],
+        backgroundColor: ["#178878", "#dce6ee"],
         borderWidth: 0,
         hoverOffset: 10
       }]
@@ -619,42 +619,23 @@ function renderDashboardCharts(snapshot, dateYmd) {
   });
 
   upsertChart("ops", el.chartOperations, {
-    type: "radar",
+    type: "bar",
     data: {
       labels: analytics.byGuard.map((x) => x.guard),
       datasets: [
         {
           label: "ตรวจแล้ว",
           data: analytics.byGuard.map((x) => x.checked),
-          borderColor: "#1b9aaa",
-          backgroundColor: "rgba(27,154,170,0.16)",
-          pointBackgroundColor: "#1b9aaa",
-          pointRadius: 4
-        },
-        {
-          label: "เหตุผิดปกติ",
-          data: analytics.byGuard.map((x) => x.incidents),
-          borderColor: "#e76f51",
-          backgroundColor: "rgba(231,111,81,0.14)",
-          pointBackgroundColor: "#e76f51",
-          pointRadius: 4
+          backgroundColor: "#168a95",
+          borderRadius: 5,
+          maxBarThickness: 24
         }
       ]
     },
     options: baseChartOptions({
-      scales: {
-        r: {
-          beginAtZero: true,
-          angleLines: { color: "rgba(26,57,92,0.08)" },
-          grid: { color: "rgba(26,57,92,0.08)" },
-          pointLabels: { color: "#24466d", font: { size: 11, weight: "600" } },
-          ticks: {
-            backdropColor: "transparent",
-            color: "#3c5f86",
-            precision: 0
-          }
-        }
-      }
+      indexAxis: "y",
+      plugins: { legend: { display: false } },
+      scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } }
     })
   });
 

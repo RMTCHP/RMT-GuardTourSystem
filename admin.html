@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Guard Tour Supervisor</title>
-  <link rel="stylesheet" href="admin.css?v=20261202-2">
+  <link rel="stylesheet" href="admin.css?v=20261202-5">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@400" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
   <script src="assets/qrcode.min.js" defer></script>
   <script src="admin.shared.js?v=20261202-2" defer></script>
   <script src="admin.data.js?v=20261202-2" defer></script>
-  <script src="admin.dashboard.js?v=20261202-3" defer></script>
+  <script src="admin.dashboard.js?v=20261202-5" defer></script>
   <script src="admin.management.js?v=20261202-4" defer></script>
   <script src="admin.js?v=20261202-3" defer></script>
 </head>
@@ -78,6 +78,7 @@
 
       <main class="content-area">
         <section id="panel-overview" class="func-panel active">
+          <div class="dashboard-heading"><div><h1>ภาพรวมการตรวจ</h1><p>ติดตามการตรวจและเหตุผิดปกติของวันที่เลือก</p></div></div>
           <div class="toolbar">
             <label for="reportDate">วันที่รายงาน</label>
             <input id="reportDate" type="date">
@@ -91,42 +92,43 @@
                 <span class="kpi-icon material-symbols-outlined">event_note</span>
                 <span class="kpi-label">กะงานที่มอบหมาย</span>
               </div>
-              <strong id="kpiShifts">0</strong>
+              <strong id="kpiShifts">—</strong><span class="kpi-unit">กะงาน</span>
             </div>
             <div class="kpi-card">
               <div class="kpi-head">
                 <span class="kpi-icon material-symbols-outlined">verified</span>
                 <span class="kpi-label">จุดที่ตรวจแล้ว</span>
               </div>
-              <strong id="kpiChecked">0</strong>
+              <strong id="kpiChecked">—</strong><span class="kpi-unit">จุดตรวจ</span><small id="kpiProgressNote" class="kpi-note">กำลังโหลดข้อมูล</small>
             </div>
             <div class="kpi-card">
               <div class="kpi-head">
                 <span class="kpi-icon material-symbols-outlined">groups</span>
                 <span class="kpi-label">รปภ ที่ได้รับมอบหมาย</span>
               </div>
-              <strong id="kpiGuards">0</strong>
+              <strong id="kpiGuards">—</strong><span class="kpi-unit">คน</span>
             </div>
             <div class="kpi-card">
               <div class="kpi-head">
                 <span class="kpi-icon material-symbols-outlined">warning</span>
                 <span class="kpi-label">เหตุผิดปกติ</span>
               </div>
-              <strong id="kpiIncidents">0</strong>
+              <strong id="kpiIncidents">—</strong><span class="kpi-unit">รายการ</span>
             </div>
           </div>
 
           <div class="chart-grid">
             <section class="panel-box chart-box">
-              <h3 id="chartComplianceTitle">สถานะการตรวจ</h3>
+              <h3 id="chartComplianceTitle">ความคืบหน้าการตรวจ</h3><p class="chart-caption">เทียบจำนวนที่ตรวจแล้วกับจำนวนตามแผน</p>
               <canvas id="chartCompliance" role="img" aria-label="กำลังโหลดข้อมูลสถานะการตรวจ"></canvas>
+              <p id="chartProgressNote" class="chart-footnote">กำลังโหลดข้อมูล...</p>
             </section>
             <section class="panel-box chart-box">
-              <h3 id="chartOperationsTitle">ผลงานราย รปภ</h3>
+              <h3 id="chartOperationsTitle">การตรวจราย รปภ.</h3><p class="chart-caption">จำนวนรายการตรวจที่ผ่าน แยกตามผู้ตรวจ</p>
               <canvas id="chartOperations" role="img" aria-label="กำลังโหลดข้อมูลผลงานราย รปภ"></canvas>
             </section>
             <section class="panel-box chart-box chart-box-wide">
-              <h3 id="chartActivityTitle">กิจกรรมตามช่วงเวลา</h3>
+              <h3 id="chartActivityTitle">กิจกรรมตามช่วงเวลา</h3><p class="chart-caption">จำนวนรายการที่บันทึกในวันที่เลือก (00:00–23:59)</p>
               <canvas id="chartShiftType" role="img" aria-label="กำลังโหลดข้อมูลกิจกรรมตามช่วงเวลา"></canvas>
             </section>
           </div>
