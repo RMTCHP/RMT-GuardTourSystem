@@ -70,6 +70,10 @@ async function openAddAdminSwal(existingAdmin) {
         Swal.showValidationMessage("กรุณากำหนดรหัสผ่าน");
         return false;
       }
+      if (password && password.length < 8) {
+        Swal.showValidationMessage("รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร");
+        return false;
+      }
       return { supervisor_id, username, name, email, password, status };
     }
   });
@@ -179,6 +183,10 @@ async function openAddUserSwal(existingGuard) {
       }
       if (!isEdit && !password) {
         Swal.showValidationMessage("กรุณากำหนดรหัสผ่าน");
+        return false;
+      }
+      if (password && password.length < 8) {
+        Swal.showValidationMessage("รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร");
         return false;
       }
       return { guard_id: guardId, username, name, phone, email, password, status };
@@ -1501,6 +1509,10 @@ async function openChangePasswordSwal() {
       const confirmPassword = document.getElementById("swalConfirmPassword").value;
         if (!newPassword) {
           Swal.showValidationMessage("กรุณากรอกรหัสผ่านใหม่");
+          return false;
+        }
+        if (newPassword.length < 8) {
+          Swal.showValidationMessage("รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร");
           return false;
         }
         if (newPassword !== confirmPassword) {

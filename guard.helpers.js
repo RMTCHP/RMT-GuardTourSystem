@@ -367,6 +367,10 @@ async function showCheckpointResultSwal(res, selectedItem) {
     icon = "warning";
     title = "บันทึกสำเร็จ (ช้า)";
     text = "ตรวจจุดสำเร็จ แต่เกินเวลาที่กำหนด";
+  } else if (status === "UNSCHEDULED") {
+    icon = "success";
+    title = "บันทึกสำเร็จ";
+    text = "ตรวจจุดสำเร็จ (จุดนี้ไม่ได้กำหนดเวลาเป้าหมาย)";
   } else if (status === "ONTIME") {
     icon = "success";
     title = "บันทึกสำเร็จ";

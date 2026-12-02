@@ -643,6 +643,8 @@ async function onSubmitIncident() {
     shift_id: state.activeShift.shift_id,
     guard_id: state.guard.guard_id,
     checkpoint_id: selectedItem.checkpoint_id,
+    round_no: Number(selectedItem.round_no || 1),
+    seq_no: Number(selectedItem.seq_no || 0),
     qr_text_scanned: qrText,
     gps_lat: state.gps.lat,
     gps_lng: state.gps.lng,
@@ -667,7 +669,7 @@ async function onSubmitIncident() {
     setText(el.incidentStatus, "กำลังบันทึกจุดตรวจ...");
     const checkpointRes = await callApi("submitCheckpoint", { payload: checkpointPayload });
     checkpointSaved = true;
-    if (!["ONTIME", "LATE"].includes(String(checkpointRes.status || "").toUpperCase())) {
+    if (!["ONTIME", "LATE", "UNSCHEDULED"].includes(String(checkpointRes.status || "").toUpperCase())) {
       await showCheckpointResultSwal(checkpointRes, selectedItem);
       delete state.pendingAttempts[attemptKey];
       clearCheckpointDraft();
@@ -685,7 +687,7 @@ async function onSubmitIncident() {
 
     if (checkpointRes && checkpointRes.checkpoint_id) {
       const key = String(checkpointRes.checkpoint_id);
-      const valid = String(checkpointRes.status || "") === "ONTIME" || String(checkpointRes.status || "") === "LATE";
+      const valid = ["ONTIME", "LATE", "UNSCHEDULED"].includes(String(checkpointRes.status || "").toUpperCase());
       if (valid) {
         state.doneCheckpointCounter[key] = Number(state.doneCheckpointCounter[key] || 0) + 1;
       }
@@ -779,9 +781,10 @@ async function syncQueue(showMessage) {
     try {
       if (!data || String(data.guard_id) !== String(state.guard && state.guard.guard_id)) throw new Error("รายการเป็นของผู้ใช้อื่น กรุณาเข้าสู่ระบบด้วยบัญชีเจ้าของรายการ");
       if (!data.request_id || (item.action === "submitCheckpoint" && !data.checkpoint_id)) throw new Error("รายการเก่าไม่รองรับการส่งอัตโนมัติ กรุณาติดต่อผู้ดูแล");
+      if (item.action === "submitCheckpoint" && (!Number.isInteger(Number(data.round_no)) || Number(data.round_no) < 1 || !Number.isInteger(Number(data.seq_no)) || Number(data.seq_no) < 1)) throw new Error("คิวเก่าไม่มีข้อมูลรอบและลำดับจุด กรุณาติดต่อผู้ดูแลเพื่อตรวจสอบ");
       const result = await callApi(item.action, item.payload);
       success += 1;
-      if (item.action === "submitCheckpoint" && !["ONTIME", "LATE"].includes(String(result && result.status || "").toUpperCase())) {
+      if (item.action === "submitCheckpoint" && !["ONTIME", "LATE", "UNSCHEDULED"].includes(String(result && result.status || "").toUpperCase())) {
         blockedGroups.add(group);
         lastError = "ผลตรวจจุดไม่ผ่าน กรุณาติดต่อผู้ดูแลเพื่อจัดการรายการแจ้งเหตุ";
       }

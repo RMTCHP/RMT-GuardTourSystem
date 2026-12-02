@@ -458,7 +458,7 @@ function buildDashboardSummaryRow(payload) {
     const checkpointId = String(log.checkpoint_id || "").trim();
     const status = String(log.status || "").toUpperCase();
     if (!checkpointId) return;
-    if (status === "ONTIME" || status === "LATE") {
+    if (status === "ONTIME" || status === "LATE" || status === "UNSCHEDULED") {
       checkedCount[checkpointId] = Number(checkedCount[checkpointId] || 0) + 1;
     }
     if (status === "LATE") {
@@ -468,7 +468,7 @@ function buildDashboardSummaryRow(payload) {
 
   const checkedFromLogs = logs.filter((log) => {
     const status = String(log.status || "").toUpperCase();
-    return status === "ONTIME" || status === "LATE";
+    return status === "ONTIME" || status === "LATE" || status === "UNSCHEDULED";
   }).length;
   const invalidPoints = logs.filter((log) => String(log.status || "").toUpperCase().startsWith("INVALID")).length;
   const lateFromLogs = logs.filter((log) => String(log.status || "").toUpperCase() === "LATE").length;
@@ -719,7 +719,7 @@ function buildTodayChartAnalytics(snapshot, dateYmd) {
       guardAgg[guardId] = { guard: guardName || guardId, checked: 0, incidents: 0 };
     }
     const status = String(log.status || "").toUpperCase();
-    if (status === "ONTIME" || status === "LATE") guardAgg[guardId].checked += 1;
+    if (status === "ONTIME" || status === "LATE" || status === "UNSCHEDULED") guardAgg[guardId].checked += 1;
   });
 
   incidents.forEach((incident) => {

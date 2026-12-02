@@ -184,7 +184,7 @@ function buildGuardSummaryFromRows(logRows, incidentRows) {
     const shiftId = String(log.shift_id || "");
     if (!shiftMap[shiftId]) return;
     const status = String(log.status || "").toUpperCase();
-    if (status === "ONTIME" || status === "LATE") {
+    if (status === "ONTIME" || status === "LATE" || status === "UNSCHEDULED") {
       shiftMap[shiftId].checked += 1;
       if (status === "LATE") shiftMap[shiftId].late += 1;
       const cpId = String(log.checkpoint_id || "");
