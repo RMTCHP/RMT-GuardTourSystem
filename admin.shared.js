@@ -1,4 +1,4 @@
-const API_URL = "https://script.google.com/macros/s/AKfycbxAPC_glbVdAKMjXo6F0o5cwa2-M7dGy54Pr9G9HoiKRBsRAbgiZv-G14a_h1_cBA/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbzS3cpY1_2scU9hiK8UPiu8tkEMJSgFkJqoKkP4DpHMUF0V5phlR5J5sUXjIFsrPXk/exec";
 const STORAGE_KEY = "guardtour.supervisor.session";
 const DEFAULT_MAP_CENTER = { lat: 13.782472, lng: 100.971472 };
 const DEFAULT_GOOGLE_MAPS_URL = "https://www.google.com/maps?q=13.782472,100.971472";
@@ -54,6 +54,10 @@ async function callApi(action, payload = {}) {
     const text = await response.text();
     const json = JSON.parse(text);
     if (!json.ok) {
+      if (json.error_code === "AUTH") {
+        clearSession();
+        window.location.href = "index.html";
+      }
       throw new Error(json.error || "API error");
     }
     return json.data;

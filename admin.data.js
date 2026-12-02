@@ -14,7 +14,7 @@ async function ensureAdminsLoaded(silentMode, forceReload) {
   } catch (err) {
     state.admins = [];
     state.adminsLoaded = false;
-    renderAdminTable([]);
+    showTableLoadError(el.adminTableBody, 5, () => ensureAdminsLoaded(false, true));
     if (!silentMode) notify(`โหลดข้อมูล Admin ไม่สำเร็จ: ${err.message}`, "error");
     return [];
   }
@@ -36,7 +36,7 @@ async function ensureGuardsLoaded(silentMode, forceReload) {
   } catch (err) {
     state.guards = [];
     state.guardsLoaded = false;
-    renderGuardsTable([]);
+    showTableLoadError(el.guardsTableBody, 7, () => ensureGuardsLoaded(false, true));
     if (!silentMode) notify(`โหลดข้อมูล รปภ ไม่สำเร็จ: ${err.message}`, "error");
     return [];
   }
@@ -58,7 +58,7 @@ async function ensureCheckpointsLoaded(silentMode, forceReload) {
   } catch (err) {
     state.checkpoints = [];
     state.checkpointsLoaded = false;
-    renderCheckpointsTable([]);
+    showTableLoadError(el.checkpointsTableBody, 9, () => ensureCheckpointsLoaded(false, true));
     if (!silentMode) notify(`โหลดข้อมูลจุดตรวจไม่สำเร็จ: ${err.message}`, "error");
     return [];
   }
@@ -80,7 +80,7 @@ async function ensureTemplatesLoaded(silentMode, forceReload) {
   } catch (err) {
     state.templates = [];
     state.templatesLoaded = false;
-    renderTemplatesTable([]);
+    showTableLoadError(el.templatesTableBody, 5, () => ensureTemplatesLoaded(false, true));
     if (!silentMode) notify(`โหลดข้อมูล Template ไม่สำเร็จ: ${err.message}`, "error");
     return [];
   }
@@ -106,10 +106,17 @@ async function ensureAssignmentsLoaded(silentMode, forceReload) {
     return state.assignments;
   } catch (err) {
     state.assignments = [];
-    renderAssignmentsBoard([]);
+    el.assignCalendarGrid.innerHTML = '<div class="assign-calendar-empty" role="alert">โหลดข้อมูลมอบหมายไม่สำเร็จ <button type="button" class="btn" data-retry-load>ลองใหม่</button></div>';
+    el.assignCalendarGrid.querySelector('[data-retry-load]').addEventListener('click', () => ensureAssignmentsLoaded(false, true));
     if (!silentMode) notify(`โหลดข้อมูล Assign ไม่สำเร็จ: ${err.message}`, "error");
     return [];
   }
+}
+
+function showTableLoadError(body, columns, retry) {
+  if (!body) return;
+  body.innerHTML = `<tr><td colspan="${columns}" role="alert">โหลดข้อมูลไม่สำเร็จ <button type="button" class="btn" data-retry-load>ลองใหม่</button></td></tr>`;
+  body.querySelector('[data-retry-load]').addEventListener('click', retry);
 }
 
 async function ensureShiftSettingsLoaded(silentMode, forceReload) {

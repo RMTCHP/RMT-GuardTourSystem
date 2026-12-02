@@ -3,10 +3,16 @@
   if ((state.activePanel || "overview") !== "overview") return;
 
   const date = el.reportDate.value || toYmd(new Date());
+  const requestSequence = state.dashboardLoadSequence = (state.dashboardLoadSequence || 0) + 1;
+  const isCurrent = () => requestSequence === state.dashboardLoadSequence && (el.reportDate.value || toYmd(new Date())) === date && (state.activePanel || "overview") === "overview";
+  const status = document.getElementById("dashboardStatus");
+  if (status) status.textContent = "กำลังโหลดข้อมูลรายงาน...";
 
   try {
+    if (!state.guardsLoaded) await ensureGuardsLoaded(true, true);
+    if (!state.guardsLoaded) throw new Error("โหลดรายชื่อ รปภ ไม่สำเร็จ");
     const snapshot = await buildDailyDashboardSnapshot(date, forceReload);
-    if ((state.activePanel || "overview") !== "overview") return;
+    if (!isCurrent()) return;
 
     const kpi = snapshot.kpi || {};
     el.kpiShifts.textContent = String(kpi.total_assignments || 0);
@@ -17,7 +23,10 @@
     renderSummary(snapshot.summaryRows || []);
     renderIncidents(snapshot.incidents || []);
     renderDashboardCharts(snapshot, date);
+    if (status) status.textContent = `ข้อมูลวันที่ ${date}`;
   } catch (err) {
+    if (!isCurrent()) return;
+    if (status) status.textContent = `โหลดข้อมูลวันที่ ${date} ไม่สำเร็จ ข้อมูลที่แสดงอาจเป็นข้อมูลเดิม กรุณากดโหลดข้อมูลอีกครั้ง`;
     notify(`โหลด Dashboard ไม่สำเร็จ: ${err.message}`, "error");
   }
 }
@@ -153,6 +162,7 @@ async function buildDailyDashboardSnapshot(date, forceReload) {
   }
 
   const bundle = await callApi("getDashboardDataBundle", { supervisorId, date });
+  if (!bundle || !Array.isArray(bundle.assignments) || !Array.isArray(bundle.logs) || !Array.isArray(bundle.incidents) || !bundle.template_routes) throw new Error("ข้อมูลรายงานไม่ครบ กรุณาลองใหม่");
 
   const guardMap = {};
   (state.guards || []).forEach((g) => {
@@ -188,6 +198,7 @@ async function buildDailyDashboardSnapshot(date, forceReload) {
       .map((row) => String(row.template_id || "").trim())
       .filter(Boolean)
   )];
+  if (uniqueTemplateIds.some(id => !Array.isArray(bundledTemplateRoutes[id]))) throw new Error("ข้อมูลเส้นทางจุดตรวจไม่ครบ กรุณาลองใหม่");
   if (!state.templateRouteCache) state.templateRouteCache = {};
   uniqueTemplateIds.forEach((templateId) => {
     if (Array.isArray(bundledTemplateRoutes[templateId])) {
@@ -365,6 +376,7 @@ async function ensureDashboardTemplateRoutes(templateIds) {
     const results = await Promise.allSettled(
       missing.map((templateId) => callApi("listTemplateCheckpoints", { templateId }))
     );
+    if (results.some(result => result.status === "rejected")) throw new Error("โหลดเส้นทางจุดตรวจไม่ครบ กรุณาลองใหม่");
     results.forEach((result, index) => {
       const templateId = missing[index];
       state.templateRouteCache[templateId] = result.status === "fulfilled" && Array.isArray(result.value)
@@ -398,6 +410,7 @@ async function ensureDashboardShiftRoutes(shiftRows, forceReload) {
     const results = await Promise.allSettled(
       missingShiftIds.map((shiftId) => callApi("listShiftCheckpoints", { shiftId }))
     );
+    if (results.some(result => result.status === "rejected")) throw new Error("โหลดจุดตรวจกะงานไม่ครบ กรุณาลองใหม่");
     results.forEach((result, index) => {
       const shiftId = missingShiftIds[index];
       const rows = result.status === "fulfilled" && Array.isArray(result.value) ? result.value : [];
@@ -567,9 +580,11 @@ function detectDashboardShiftType(row) {
 }
 
 function renderDashboardCharts(snapshot, dateYmd) {
-  if (!window.Chart) return;
-
   const analytics = buildTodayChartAnalytics(snapshot, dateYmd);
+  el.chartCompliance.setAttribute("aria-label", `สถานะการตรวจ ตรงเวลา ${analytics.today.ontime} ช้า ${analytics.today.late} คงเหลือ ${analytics.today.missed} ผิดจุดหรือพิกัด ${analytics.today.invalid}`);
+  el.chartOperations.setAttribute("aria-label", analytics.byGuard.length ? `ผลงานราย รปภ: ${analytics.byGuard.map(x => `${x.guard} ตรวจแล้ว ${x.checked} เหตุผิดปกติ ${x.incidents}`).join("; ")}` : "ไม่มีข้อมูลผลงานราย รปภ");
+  el.chartShiftType.setAttribute("aria-label", analytics.byHour.length ? `กิจกรรมรายชั่วโมง: ${analytics.byHour.map(x => `${x.hour} จุดตรวจ ${x.total} เหตุ ${x.incidents}`).join("; ")}` : "ไม่มีข้อมูลกิจกรรมรายชั่วโมง");
+  if (!window.Chart) return;
   const dateLabel = formatDashboardDateLabel(dateYmd);
   const complianceTitle = document.getElementById("chartComplianceTitle");
   const operationsTitle = document.getElementById("chartOperationsTitle");

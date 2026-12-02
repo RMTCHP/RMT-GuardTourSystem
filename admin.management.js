@@ -6,6 +6,7 @@
 
 async function openAddAdminSwal(existingAdmin) {
   const isEdit = !!existingAdmin;
+  const isSelf = isEdit && String(existingAdmin.supervisor_id) === String(state.supervisor?.supervisor_id);
   if (!window.Swal) return;
   const result = await Swal.fire({
     title: isEdit ? "แก้ไข Admin" : "เพิ่ม Admin",
@@ -30,7 +31,7 @@ async function openAddAdminSwal(existingAdmin) {
         </div>
         <div class="swal-form-field">
           <label>${isEdit ? "Password ใหม่" : "Password"}</label>
-          <input id="swalSupervisorPassword" class="swal2-input" type="password" placeholder="${isEdit ? "เว้นว่างหากไม่เปลี่ยน" : "กำหนดรหัสผ่าน"}">
+          <input id="swalSupervisorPassword" class="swal2-input" type="password" placeholder="${isSelf ? "เปลี่ยนผ่านเมนูเปลี่ยนรหัสผ่าน" : (isEdit ? "เว้นว่างหากไม่เปลี่ยน" : "กำหนดรหัสผ่าน")}" ${isSelf ? "disabled" : ""}>
         </div>
         <div class="swal-form-field">
           <label>Status</label>
@@ -312,7 +313,7 @@ async function openCheckpointSwal(existingCheckpoint) {
   });
   if (!result.isConfirmed || !result.value) return;
   try {
-    await callApi("upsertCheckpoint", { payload: result.value });
+    await callApi(isEdit ? "updateCheckpoint" : "createCheckpoint", { payload: result.value });
     invalidateAdminCaches();
     notify("บันทึกข้อมูล Checkpoint สำเร็จ");
     await ensureCheckpointsLoaded(true, true);
@@ -533,7 +534,10 @@ async function openCheckpointQrSwal(checkpoint) {
     notify("Checkpoint นี้ไม่มี QR Text");
     return;
   }
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(qrText)}`;
+  if (!window.GuardTourQRCode) { notify("ไม่สามารถโหลดตัวสร้าง QR กรุณาตรวจสอบไฟล์เว็บไซต์และลองใหม่", "error"); return; }
+  let qrUrl;
+  try { qrUrl = await window.GuardTourQRCode.toDataURL(qrText, { width: 320, margin: 4, errorCorrectionLevel: "M" }); }
+  catch (err) { notify(`สร้าง QR ไม่สำเร็จ: ${err.message}`, "error"); return; }
   await Swal.fire({
     title: `QR: ${escapeHtml(checkpoint.checkpoint_id || "-")}`,
     width: 480,
@@ -864,8 +868,10 @@ async function openTemplateSwal(existingTemplate) {
 
   if (!result.isConfirmed || !result.value) return;
 
+  let templateSaved = false;
   try {
     await callApi("upsertShiftTemplate", { payload: result.value.payload });
+    templateSaved = true;
     await callApi("replaceTemplateCheckpoints", {
       templateId: result.value.payload.template_id,
       items: result.value.routeItems
@@ -882,7 +888,10 @@ async function openTemplateSwal(existingTemplate) {
     await ensureTemplatesLoaded(true, true);
     notify("บันทึก Template สำเร็จ", "success");
   } catch (err) {
-    notify(`บันทึก Template ไม่สำเร็จ: ${err.message}`, "error");
+    state.templatesLoaded = false;
+    delete state.templateRouteCache[String(result.value.payload.template_id || "")];
+    await ensureTemplatesLoaded(true, true);
+    notify(templateSaved ? `ข้อมูล Template ถูกบันทึกแล้ว แต่บันทึกเส้นทางไม่สำเร็จ กรุณาเปิดตรวจสอบและบันทึกเส้นทางอีกครั้ง: ${err.message}` : `ยังยืนยันผลการบันทึก Template ไม่ได้ กรุณาโหลดข้อมูลใหม่และตรวจสอบก่อนลองอีกครั้ง: ${err.message}`, "error");
   }
 }
 
@@ -1018,29 +1027,26 @@ async function openAssignDaySwal(dateKey) {
 
   if (!result.isConfirmed || !result.value) return;
 
-  try {
-    if (result.value.dayTemplateId) {
-      await saveAssignShiftByDate(targetDate, "DAY", result.value.dayTemplateId, result.value.dayRoundsRequired, true);
-    }
-    if (result.value.nightTemplateId) {
-      await saveAssignShiftByDate(targetDate, "NIGHT", result.value.nightTemplateId, result.value.nightRoundsRequired, true);
-    }
-    state.assignmentsByDateCache = {};
-    state.assignmentsLoadedDate = "";
-    await ensureAssignmentsLoaded(true, true);
-    notify("บันทึก Assign ทั้งวันสำเร็จ", "success");
-  } catch (err) {
-    notify(`บันทึก Assign ไม่สำเร็จ: ${err.message}`, "error");
+  const results = [];
+  for (const [code, templateId, rounds] of [["DAY", result.value.dayTemplateId, result.value.dayRoundsRequired], ["NIGHT", result.value.nightTemplateId, result.value.nightRoundsRequired]]) {
+    if (!templateId) continue;
+    try { await saveAssignShiftByDate(targetDate, code, templateId, rounds, true); results.push(`${formatShiftCodeThai(code)}: บันทึกสำเร็จ`); }
+    catch (err) { results.push(`${formatShiftCodeThai(code)}: ยังยืนยันผลไม่ได้ (${err.message}) กรุณาโหลดตรวจสอบก่อนลองใหม่`); }
   }
+  state.assignmentsByDateCache = {};
+  state.assignmentsLoadedDate = "";
+  await ensureAssignmentsLoaded(true, true);
+  notify(results.join("\n"), results.some(text => text.includes("ยังยืนยันผลไม่ได้")) ? "warning" : "success");
 }
 
 async function saveAssignShiftByDate(assignDate, shiftCode, templateId, roundsRequired, silentMode) {
   const activeGuards = (state.guards || []).filter((row) => String(row.status || "active").toLowerCase() === "active");
   if (!activeGuards.length) {
     if (!silentMode) notify("ไม่พบ Guard ที่ Active ในระบบ", "warning");
-    return;
+    throw new Error("ไม่พบ Guard ที่ Active ในระบบ");
   }
   await ensureShiftSettingsLoaded(true, false);
+  if (!state.shiftSettingsLoaded) throw new Error("โหลดการตั้งค่ากะไม่สำเร็จ กรุณาลองใหม่");
   const shiftTimes = getShiftSettingTimeRange(shiftCode);
   const normalizedRoundsRequired = Math.max(1, Number(roundsRequired || 1));
 
@@ -1370,6 +1376,10 @@ function validateShiftSettingRanges(dayStart, dayEnd, nightStart, nightEnd) {
 
 async function openShiftSettingsSwal() {
   await ensureShiftSettingsLoaded(true, false);
+  if (!state.shiftSettingsLoaded) {
+    notify("โหลดการตั้งค่ากะไม่สำเร็จ กรุณาลองใหม่", "error");
+    return;
+  }
   const day = getShiftSettingTimeRange("DAY");
   const night = getShiftSettingTimeRange("NIGHT");
 
@@ -1442,10 +1452,10 @@ async function openShiftSettingsSwal() {
   if (!result.isConfirmed || !result.value) return;
 
   try {
-    await Promise.all([
-      callApi("upsertShiftSetting", { payload: { shift_code: "DAY", shift_name: "กะกลางวัน", start_time: result.value.dayStart, end_time: result.value.dayEnd, status: "ACTIVE" } }),
-      callApi("upsertShiftSetting", { payload: { shift_code: "NIGHT", shift_name: "กะกลางคืน", start_time: result.value.nightStart, end_time: result.value.nightEnd, status: "ACTIVE" } })
-    ]);
+    await callApi("saveShiftSettings", { payload: {
+      day: { start_time: result.value.dayStart, end_time: result.value.dayEnd },
+      night: { start_time: result.value.nightStart, end_time: result.value.nightEnd }
+    } });
     state.shiftSettingsLoaded = false;
     await ensureShiftSettingsLoaded(true, true);
     state.assignmentsByDateCache = {};
@@ -1495,18 +1505,22 @@ async function openChangePasswordSwal() {
     customClass: { popup: "swal-user-popup" },
     html: `
       <div style="display:grid;gap:8px;text-align:left">
-        <label>รหัสผ่านใหม่</label>
-        <input id="swalNewPassword" class="swal2-input" type="password" placeholder="กรอกรหัสผ่านใหม่">
-        <label>ยืนยันรหัสผ่าน</label>
-        <input id="swalConfirmPassword" class="swal2-input" type="password" placeholder="กรอกรหัสผ่านอีกครั้ง">
+        <label for="swalCurrentPassword">รหัสผ่านปัจจุบัน</label>
+        <input id="swalCurrentPassword" class="swal2-input" type="password" autocomplete="current-password" placeholder="กรอกรหัสผ่านปัจจุบัน">
+        <label for="swalNewPassword">รหัสผ่านใหม่</label>
+        <input id="swalNewPassword" class="swal2-input" type="password" autocomplete="new-password" placeholder="กรอกรหัสผ่านใหม่">
+        <label for="swalConfirmPassword">ยืนยันรหัสผ่าน</label>
+        <input id="swalConfirmPassword" class="swal2-input" type="password" autocomplete="new-password" placeholder="กรอกรหัสผ่านอีกครั้ง">
       </div>
     `,
     showCancelButton: true,
     confirmButtonText: "Save",
       cancelButtonText: "ยกเลิก",
     preConfirm: () => {
+      const currentPassword = document.getElementById("swalCurrentPassword").value;
       const newPassword = document.getElementById("swalNewPassword").value;
       const confirmPassword = document.getElementById("swalConfirmPassword").value;
+      if (!currentPassword) { Swal.showValidationMessage("กรุณากรอกรหัสผ่านปัจจุบัน"); return false; }
         if (!newPassword) {
           Swal.showValidationMessage("กรุณากรอกรหัสผ่านใหม่");
           return false;
@@ -1519,17 +1533,19 @@ async function openChangePasswordSwal() {
           Swal.showValidationMessage("ยืนยันรหัสผ่านไม่ตรงกัน");
           return false;
         }
-      return { newPassword };
+      return { currentPassword, newPassword };
     }
   });
   if (!result.isConfirmed || !result.value) return;
 
   try {
     await callApi("changeSupervisorPassword", {
-      supervisorId: state.supervisor.supervisor_id,
+      currentPassword: result.value.currentPassword,
       newPassword: result.value.newPassword
     });
-    notify("เปลี่ยนรหัสผ่านสำเร็จ");
+    clearSession();
+    await Swal.fire({ icon: "success", title: "เปลี่ยนรหัสผ่านสำเร็จ", text: "กรุณาเข้าสู่ระบบอีกครั้งด้วยรหัสผ่านใหม่", confirmButtonText: "เข้าสู่ระบบ" });
+    window.location.href = "index.html";
   } catch (err) {
     notify(`เปลี่ยนรหัสผ่านไม่สำเร็จ: ${err.message}`);
   }

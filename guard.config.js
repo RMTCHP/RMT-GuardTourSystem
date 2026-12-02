@@ -1,4 +1,4 @@
-const API_URL = "https://script.google.com/macros/s/AKfycbxAPC_glbVdAKMjXo6F0o5cwa2-M7dGy54Pr9G9HoiKRBsRAbgiZv-G14a_h1_cBA/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbzS3cpY1_2scU9hiK8UPiu8tkEMJSgFkJqoKkP4DpHMUF0V5phlR5J5sUXjIFsrPXk/exec";
 
 const STORAGE = {
   SESSION: "guardtour.session",

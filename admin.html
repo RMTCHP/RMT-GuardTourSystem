@@ -1,18 +1,19 @@
 ﻿<!doctype html>
-<html lang="en">
+<html lang="th">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Guard Tour Supervisor</title>
-  <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="admin.css?v=20261202-2">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@400" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
-  <script src="admin.shared.js" defer></script>
-  <script src="admin.data.js" defer></script>
-  <script src="admin.dashboard.js?v=20261202-1" defer></script>
-  <script src="admin.management.js?v=20261202-1" defer></script>
-  <script src="admin.js" defer></script>
+  <script src="assets/qrcode.min.js" defer></script>
+  <script src="admin.shared.js?v=20261202-2" defer></script>
+  <script src="admin.data.js?v=20261202-2" defer></script>
+  <script src="admin.dashboard.js?v=20261202-3" defer></script>
+  <script src="admin.management.js?v=20261202-4" defer></script>
+  <script src="admin.js?v=20261202-3" defer></script>
 </head>
 <body>
   <div class="desktop-only-message">
@@ -82,6 +83,7 @@
             <input id="reportDate" type="date">
             <button id="loadBtn" class="btn">โหลดข้อมูล</button>
           </div>
+          <p id="dashboardStatus" role="status" aria-live="polite"></p>
 
           <div class="kpi-grid">
             <div class="kpi-card">
@@ -117,15 +119,15 @@
           <div class="chart-grid">
             <section class="panel-box chart-box">
               <h3 id="chartComplianceTitle">สถานะการตรวจ</h3>
-              <canvas id="chartCompliance"></canvas>
+              <canvas id="chartCompliance" role="img" aria-label="กำลังโหลดข้อมูลสถานะการตรวจ"></canvas>
             </section>
             <section class="panel-box chart-box">
               <h3 id="chartOperationsTitle">ผลงานราย รปภ</h3>
-              <canvas id="chartOperations"></canvas>
+              <canvas id="chartOperations" role="img" aria-label="กำลังโหลดข้อมูลผลงานราย รปภ"></canvas>
             </section>
             <section class="panel-box chart-box chart-box-wide">
               <h3 id="chartActivityTitle">กิจกรรมตามช่วงเวลา</h3>
-              <canvas id="chartShiftType"></canvas>
+              <canvas id="chartShiftType" role="img" aria-label="กำลังโหลดข้อมูลกิจกรรมตามช่วงเวลา"></canvas>
             </section>
           </div>
 

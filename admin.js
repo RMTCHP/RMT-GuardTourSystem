@@ -118,7 +118,8 @@ function bindEvents() {
 
   if (el.addCheckpointBtn) {
     el.addCheckpointBtn.addEventListener("click", async () => {
-      await ensureCheckpointsLoaded(true);
+      await ensureCheckpointsLoaded(true, true);
+      if (!state.checkpointsLoaded) { notify("โหลดจุดตรวจไม่สำเร็จ กรุณาลองใหม่", "error"); return; }
       openCheckpointSwal();
     });
   }

@@ -720,7 +720,7 @@ select {
   color: var(--muted);
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1119px) {
   .admin-shell {
     display: none;
   }

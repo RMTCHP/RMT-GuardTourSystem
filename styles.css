@@ -1813,11 +1813,40 @@ button:disabled { cursor: not-allowed; }
   html { height: auto; overflow: auto; }
   body:not(.guard-theme) { height: auto; overflow: auto; }
   .gateway-shell { height: auto; min-height: 100dvh; overflow: visible; }
-  .gateway-stage, .gateway-grid { height: auto; }
-  .gateway-hero { min-height: 540px; height: auto; }
-  .gateway-login-stack { height: auto; justify-content: center; }
+  .gateway-stage { height: auto; max-width: 1100px; }
+  .gateway-grid {
+    height: auto;
+    min-height: 590px;
+    grid-template-columns: minmax(0, 1fr) minmax(370px, 440px);
+    gap: 0;
+    overflow: hidden;
+    border-radius: 20px;
+    background: #fff;
+    box-shadow: 0 22px 60px rgba(15, 47, 78, .16);
+  }
+  .gateway-hero {
+    min-height: 0;
+    height: auto;
+    justify-content: center;
+    padding: clamp(32px, 4vw, 52px);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: linear-gradient(145deg, #0b2947, #123f60);
+  }
+  .gateway-hero-badge { background: rgba(255,255,255,.12); color: #eaf5ff; }
+  .gateway-hero-title { margin: 28px 0 12px; color: #fff; font-size: clamp(2.1rem, 3vw, 2.8rem); line-height: 1.2; }
+  .gateway-hero-copy { max-width: 35rem; margin-bottom: 28px; color: #d1e4f2; line-height: 1.7; }
+  .gateway-point { align-items: center; padding: 13px 0; border: 0; border-radius: 0; background: transparent; }
+  .gateway-point + .gateway-point { border-top: 1px solid rgba(255,255,255,.16); }
+  .gateway-point .material-symbols-outlined { background: rgba(127, 202, 255, .14); color: #b9e3ff; }
+  .gateway-point strong { color: #fff; }
+  .gateway-point span:last-child { color: #d1e4f2; }
+  .gateway-login-stack { height: auto; justify-content: center; gap: 12px; padding: 28px 36px; }
+  .gateway-card { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  .gateway-login-footer { margin-top: 2px; }
   .gateway-login-head .auth-v2-logo {
-    width: min(100%, 260px, 30vh);
+    width: min(100%, 280px, 32vh);
     max-height: none;
     margin: 0 auto;
   }
