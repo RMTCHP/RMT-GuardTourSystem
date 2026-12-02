@@ -1815,7 +1815,13 @@ button:disabled { cursor: not-allowed; }
   .gateway-shell { height: auto; min-height: 100dvh; overflow: visible; }
   .gateway-stage, .gateway-grid { height: auto; }
   .gateway-hero { min-height: 540px; height: auto; }
-  .gateway-login-stack { height: auto; }
+  .gateway-login-stack { height: auto; justify-content: center; }
+  .gateway-login-head .auth-v2-logo {
+    width: min(100%, 260px, 30vh);
+    max-height: none;
+    margin: 0 auto;
+  }
+  .gateway-login-head .auth-v2-logo-img { max-height: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
