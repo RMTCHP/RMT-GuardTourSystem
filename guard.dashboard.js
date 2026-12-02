@@ -270,13 +270,13 @@ function refreshQueueBanner() {
       const owner = String(data.guard_id || "ไม่ทราบผู้ใช้");
       const reason = item.lastError || (state.guard && owner !== String(state.guard.guard_id) ? "ต้องเข้าสู่ระบบด้วยบัญชีเจ้าของรายการ" : "รอส่ง");
       const row = document.createElement("p");
-      row.textContent = `${item.action === "submitIncident" ? "แจ้งเหตุ" : "จุดตรวจ"} · ${owner}: ${reason}`;
+      row.textContent = `${item.action === "submitIncident" ? "แจ้งเหตุ" : "จุดตรวจ"} · ${owner}: ${item.needsReview ? "ต้องตรวจสอบ — " : ""}${reason}`;
       el.queueDetails.appendChild(row);
     });
   }
   if (el.syncNowBtn) {
     el.syncNowBtn.hidden = !count;
-    el.syncNowBtn.disabled = state.syncing || !navigator.onLine;
+    el.syncNowBtn.disabled = state.syncing || state.submitting || !navigator.onLine;
   }
 }
 

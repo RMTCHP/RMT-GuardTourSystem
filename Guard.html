@@ -9,13 +9,13 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@400" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="guard-mobile.css">
+  <link rel="stylesheet" href="guard-mobile.css?v=20261202-3">
   <script src="https://unpkg.com/html5-qrcode" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
-  <script src="guard.config.js?v=20261202-2" defer></script>
-  <script src="guard.helpers.js?v=20261202-2" defer></script>
-  <script src="guard.dashboard.js?v=20261202-2" defer></script>
-  <script src="app.js?v=20261202-2" defer></script>
+  <script src="guard.config.js?v=20261202-3" defer></script>
+  <script src="guard.helpers.js?v=20261202-3" defer></script>
+  <script src="guard.dashboard.js?v=20261202-3" defer></script>
+  <script src="app.js?v=20261202-3" defer></script>
 </head>
 <body class="guard-theme">
   <main id="appRoot" class="mobile-app">
@@ -111,6 +111,20 @@
           <div id="detailIncident" class="step-card hidden">
             <h3>พบเหตุผิดปกติหรือไม่</h3>
             <p class="hint">เลือกผลการตรวจ แล้วกดยืนยันเพื่อบันทึก</p>
+            <div id="checkpointPhotoField" class="checkpoint-photo-field hidden">
+              <p class="hint">จุดนี้กำหนดให้ถ่ายภาพจุดตรวจก่อนบันทึก</p>
+              <button id="checkpointPhotoBtn" type="button" class="btn btn-soft">ถ่ายภาพจุดตรวจ</button>
+              <input id="checkpointPhotoInput" type="file" accept="image/*" capture="environment" class="hidden">
+              <p id="checkpointPhotoStatus" class="hint" role="status" aria-live="polite">ยังไม่มีภาพจุดตรวจ</p>
+              <img id="checkpointPhotoPreview" class="preview hidden" alt="ภาพจุดตรวจที่ถ่าย">
+            </div>
+            <div id="checkpointPhotoField" class="checkpoint-photo-field hidden">
+              <p class="hint">จุดนี้กำหนดให้ถ่ายภาพจุดตรวจก่อนบันทึก</p>
+              <button id="checkpointPhotoBtn" type="button" class="btn btn-soft">ถ่ายภาพจุดตรวจ</button>
+              <input id="checkpointPhotoInput" type="file" accept="image/*" capture="environment" class="hidden">
+              <p id="checkpointPhotoStatus" class="hint" role="status" aria-live="polite">ยังไม่มีภาพจุดตรวจ</p>
+              <img id="checkpointPhotoPreview" class="preview hidden" alt="ภาพจุดตรวจที่ถ่าย">
+            </div>
             <div class="incident-choice-row">
               <button id="incidentChoiceNone" type="button" class="incident-choice-card active">
                 <span class="incident-choice-icon material-symbols-outlined">task_alt</span>

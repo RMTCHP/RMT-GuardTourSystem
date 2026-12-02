@@ -1,4 +1,4 @@
-const API_URL = "https://script.google.com/macros/s/AKfycbyMidc2XXIo80uYU4sFxD1biLARYHp6jd3NFrkc8i2iSVJqRlq-_9kr4213OpxA0J8/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbweTLFFSuyCZw79WbrRXaa0BaegsdiSzJ19B9tXzFWTiMvs3O5Z_RhV2RFeNjpSkh8/exec";
 const GUARD_SESSION_KEY = "guardtour.session";
 const ADMIN_SESSION_KEY = "guardtour.supervisor.session";
 

@@ -34,16 +34,67 @@ function clearQueryString() {
   }
 }
 
-function saveQueue(queue) {
-  localStorage.setItem(STORAGE.QUEUE, JSON.stringify(queue || []));
+let queueDatabasePromise;
+let queueStoreVersion = 0;
+function openQueueDatabase() {
+  if (queueDatabasePromise) return queueDatabasePromise;
+  queueDatabasePromise = new Promise((resolve, reject) => {
+    if (!window.indexedDB) { reject(new Error("IndexedDB ไม่พร้อมใช้งาน")); return; }
+    const request = window.indexedDB.open("guardtour.offline", 1);
+    request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains("queue")) request.result.createObjectStore("queue"); };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("เปิดพื้นที่คิวไม่สำเร็จ"));
+    request.onblocked = () => reject(new Error("พื้นที่คิวถูกใช้งานจากหน้าอื่น"));
+  }).catch(error => { queueDatabasePromise = null; throw error; });
+  return queueDatabasePromise;
 }
 
-function loadQueue() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE.QUEUE) || "[]");
-  } catch (_) {
-    return [];
+async function saveQueue(queue) {
+  const db = await openQueueDatabase();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction("queue", "readwrite");
+    const store = tx.objectStore("queue");
+    const request = store.get("items");
+    let conflict = false;
+    let nextVersion;
+    request.onsuccess = () => {
+      const current = request.result;
+      const version = current && !Array.isArray(current) ? Number(current.version || 0) : 0;
+      if (version !== queueStoreVersion) { conflict = true; tx.abort(); return; }
+      nextVersion = version + 1;
+      store.put({ version: nextVersion, items: queue || [] }, "items");
+    };
+    tx.oncomplete = () => { queueStoreVersion = nextVersion; resolve(); };
+    tx.onerror = () => reject(tx.error || new Error("บันทึกคิวไม่สำเร็จ"));
+    tx.onabort = () => reject(conflict ? new Error("คิวถูกเปลี่ยนจากอีกหน้าหนึ่ง กรุณาปิดหน้าซ้ำแล้วเปิดใหม่") : (tx.error || new Error("บันทึกคิวถูกยกเลิก")));
+  });
+}
+
+async function loadQueue() {
+  const db = await openQueueDatabase();
+  const stored = await new Promise((resolve, reject) => {
+    const tx = db.transaction("queue", "readonly");
+    const request = tx.objectStore("queue").get("items");
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("อ่านคิวไม่สำเร็จ"));
+    tx.onabort = () => reject(tx.error || new Error("อ่านคิวถูกยกเลิก"));
+  });
+  const storedItems = Array.isArray(stored) ? stored : (stored && stored.items);
+  if (stored !== undefined && !Array.isArray(storedItems)) throw new Error("ข้อมูลคิวไม่ถูกต้อง");
+  queueStoreVersion = stored && !Array.isArray(stored) ? Number(stored.version || 0) : 0;
+  let legacy = [];
+  const raw = localStorage.getItem(STORAGE.QUEUE);
+  if (raw) {
+    try { legacy = JSON.parse(raw); } catch (_) { throw new Error("คิวเดิมอ่านไม่ได้ กรุณาติดต่อผู้ดูแล"); }
+    if (!Array.isArray(legacy)) throw new Error("คิวเดิมไม่ถูกต้อง กรุณาติดต่อผู้ดูแล");
   }
+  const combined = (storedItems || []).slice();
+  const identity = item => item.id ? `id:${String(item.id)}` : `data:${JSON.stringify(item)}`;
+  const known = new Set(combined.map(identity));
+  legacy.forEach(item => { const key = identity(item); if (!known.has(key)) { combined.push(item); known.add(key); } });
+  if (legacy.length) await saveQueue(combined);
+  if (raw) { try { localStorage.removeItem(STORAGE.QUEUE); } catch (_) {} }
+  return combined;
 }
 
 function saveSyncMeta(meta) {
@@ -87,7 +138,7 @@ function showLoginLoadingSwal() {
 }
 
 async function showSwalMessage(icon, title, text) {
-  if (!window.Swal) return;
+  if (!window.Swal) { window.alert(`${title || ""}\n${text || ""}`); return; }
   await Swal.fire({
     icon: icon || "info",
     title: title || "",
@@ -308,6 +359,8 @@ function openActionDetail(name) {
   if (name === "incident" && el.detailIncident) {
     if (el.quickActionCards) el.quickActionCards.classList.add("hidden");
     el.detailIncident.classList.remove("hidden");
+    const meta = state.checkpointMetaMap[String(selectedItem.checkpoint_id || "")] || {};
+    if (el.checkpointPhotoField) el.checkpointPhotoField.classList.toggle("hidden", meta.is_photo_required === false);
     setIncidentMode(state.incidentMode || "NONE");
   }
 }

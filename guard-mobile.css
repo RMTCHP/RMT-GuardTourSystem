@@ -83,6 +83,9 @@
 .guard-theme .action-guidance { margin: 2px 0 16px; font-size: .88rem; }
 .guard-theme .queue-details { margin: 0 0 10px; font-size: .82rem; color: #5d4214; }
 .guard-theme .queue-details p { margin: 5px 0; overflow-wrap: anywhere; }
+.guard-theme .checkpoint-photo-field { margin: 12px 0 16px; padding: 14px; border: 1px solid #dce9e5; border-radius: 14px; background: #f8fbfa; }
+.guard-theme .checkpoint-photo-field .btn { min-height: 48px; }
+.guard-theme .checkpoint-photo-field .preview { margin-top: 10px; }
 .guard-theme .quick-card.done, .guard-theme .quick-card.done:disabled { border-color: #92d2b4; background: #edf9f1; }
 .guard-theme .quick-card:disabled:not(.done) { opacity: .54; }
 .guard-theme .incident-choice-card { min-height: 100px; }
