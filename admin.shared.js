@@ -1,4 +1,4 @@
-const API_URL = "https://script.google.com/macros/s/AKfycbyrTCcRNDlX6clG0DHj_TgsByqTM1tNsBeCTAXckxsvQh05QkrCpRakrJcJOoXLzgo/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbzipCC2ZWaQlJBmuNM5n9qt3_yo3rh2OOJVe-7Ko1pdAY42PYMnwLJkeXiCKa-g_A/exec";
 const STORAGE_KEY = "guardtour.supervisor.session";
 const DEFAULT_MAP_CENTER = { lat: 13.782472, lng: 100.971472 };
 const DEFAULT_GOOGLE_MAPS_URL = "https://www.google.com/maps?q=13.782472,100.971472";
