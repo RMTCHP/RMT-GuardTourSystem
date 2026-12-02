@@ -151,8 +151,11 @@ function getPlanItemKey(item) {
 }
 
 function isPlanItemDone(item) {
-  const doneCount = Number(state.doneCheckpointCounter[String(item.checkpoint_id || "")] || 0);
-  return doneCount >= Number(item._occurrence || 0);
+  return Object.prototype.hasOwnProperty.call(state.doneOccurrences || {}, getOccurrenceKey(item));
+}
+
+function getOccurrenceKey(item) {
+  return `${Number(item.round_no || 1)}:${Number(item.seq_no || 0)}`;
 }
 
 function getSelectedPlanItem() {
@@ -222,10 +225,7 @@ function moveToNextRoundIfCurrentDone() {
   const rounds = getRoundNumbers(planItems);
   const currentItems = planItems.filter((x) => Number(x.round_no || 1) === Number(state.currentRound));
   if (!currentItems.length) return;
-  const doneAll = currentItems.every((item) => {
-    const doneCount = Number(state.doneCheckpointCounter[String(item.checkpoint_id || "")] || 0);
-    return doneCount >= Number(item._occurrence || 0);
-  });
+  const doneAll = currentItems.every((item) => isPlanItemDone(item));
   if (!doneAll) return;
   const idx = rounds.indexOf(Number(state.currentRound));
   if (idx >= 0 && idx < rounds.length - 1) {

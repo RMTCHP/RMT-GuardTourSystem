@@ -159,7 +159,10 @@ async function restoreSession() {
     state.suppressLoading = false;
     if (window.Swal) Swal.close();
     if (/เซสชันหมดอายุ|บัญชีผู้ใช้ไม่พร้อมใช้งาน/.test(err.message || "")) clearSession();
-    await showSwalMessage("error", "เปิดงานไม่ได้", `ต้องเชื่อมต่ออินเทอร์เน็ตเพื่อโหลดกะก่อนเริ่มตรวจ ข้อมูลค้างส่งยังอยู่ในเครื่อง (${err.message})`);
+    const detail = /API ยังไม่รองรับ/.test(err.message || "")
+      ? `${err.message} ข้อมูลค้างส่งยังอยู่ในเครื่อง`
+      : `ต้องเชื่อมต่ออินเทอร์เน็ตเพื่อโหลดกะก่อนเริ่มตรวจ ข้อมูลค้างส่งยังอยู่ในเครื่อง (${err.message})`;
+    await showSwalMessage("error", "เปิดงานไม่ได้", detail);
     window.location.href = "index.html";
   }
 }
@@ -197,6 +200,7 @@ async function onLogout() {
   state.activeShift = null;
   state.activePlan = [];
   state.doneCheckpointCounter = {};
+  state.doneOccurrences = {};
 
   clearSession();
   hideGuardHeader();
@@ -301,6 +305,7 @@ async function openShift(index) {
   }
   saveSession({ guardId: state.guard.guard_id, activeShiftId: shift.shift_id });
   state.doneCheckpointCounter = getShiftProgressCounter(shift);
+  state.doneOccurrences = { ...(state.shiftOccurrenceProgressMap[String(shift.shift_id || "")] || {}) };
 
   renderCheckpointList();
   refreshStats();
@@ -322,9 +327,7 @@ function getShiftProgressCounter(shift) {
 
 function getCheckpointCheckerMeta(point) {
   if (!state.activeShift || !point) return null;
-  const shiftMeta = state.shiftProgressMetaMap[String(state.activeShift.shift_id || "")] || {};
-  const checkpointId = String(point.checkpoint_id || "").trim();
-  return checkpointId ? (shiftMeta[checkpointId] || null) : null;
+  return state.doneOccurrences[getOccurrenceKey(point)] || null;
 }
 
 function renderCheckpointList() {
@@ -369,7 +372,7 @@ function renderCheckpointList() {
     const statusMeta = getCheckpointStatusMeta({ done, locked, isSelected });
     const checkerMeta = getCheckpointCheckerMeta(cp);
     const checkerText = done && checkerMeta && checkerMeta.guard_name
-      ? `ตรวจโดย: ${checkerMeta.guard_name}`
+      ? `ตรวจโดย: ${checkerMeta.guard_name}${checkerMeta.inferred_legacy ? " (ลำดับประมาณจากข้อมูลเดิม)" : ""}`
       : "";
 
     return `
@@ -690,6 +693,8 @@ async function onSubmitIncident() {
       const valid = ["ONTIME", "LATE", "UNSCHEDULED"].includes(String(checkpointRes.status || "").toUpperCase());
       if (valid) {
         state.doneCheckpointCounter[key] = Number(state.doneCheckpointCounter[key] || 0) + 1;
+        state.doneOccurrences[getOccurrenceKey(selectedItem)] = { guard_id: state.guard.guard_id, guard_name: state.guard.name || state.guard.guard_id };
+        state.shiftOccurrenceProgressMap[String(state.activeShift.shift_id)] = { ...state.doneOccurrences };
       }
       moveToNextRoundIfCurrentDone();
     }
@@ -744,11 +749,13 @@ async function loadGuardBootstrap(guardId, date, moment) {
   if (!gid || !date) return [];
 
   const data = await callApi("guardBootstrap", { guardId: gid, date, moment: moment || new Date().toISOString() });
+  if (!data || !data.progress_occurrences_by_shift || typeof data.progress_occurrences_by_shift !== "object") throw new Error("API ยังไม่รองรับข้อมูลรอบตรวจ กรุณาอัปเดต Apps Script ให้ตรงกับหน้าเว็บ");
   const checkpointRows = Array.isArray(data && data.checkpoint_meta_rows) ? data.checkpoint_meta_rows : [];
   state.guard = data && data.guard ? data.guard : null;
   state.shifts = Array.isArray(data && data.shifts) ? data.shifts : [];
   state.shiftProgressMap = data && data.progress_by_shift ? data.progress_by_shift : {};
   state.shiftProgressMetaMap = data && data.progress_meta_by_shift ? data.progress_meta_by_shift : {};
+  state.shiftOccurrenceProgressMap = data.progress_occurrences_by_shift;
   state.checkpointQrMap = data && data.checkpoint_qr_map ? data.checkpoint_qr_map : {};
   state.checkpointMetaMap = buildCheckpointMetaMap(checkpointRows, state.shifts);
   if (state.guard) setGuardHeader(state.guard);

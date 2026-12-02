@@ -158,12 +158,11 @@ function getGuardSummaryCacheKey_() {
 
 function buildGuardSummaryFromRows(logRows, incidentRows) {
   const shiftMap = {};
-  const logCounterByShiftCp = {};
   (state.shifts || []).forEach((s) => {
     const shiftId = String(s.shift_id || "");
     const expected = Array.isArray(s.checkpoints) ? s.checkpoints.length : 0;
-    const baseProgress = state.shiftProgressMap[shiftId] || {};
-    const roundProgress = computeRoundProgressByCounter(s, baseProgress);
+    const baseProgress = state.shiftOccurrenceProgressMap[shiftId] || {};
+    const roundProgress = computeRoundProgressByOccurrences(s, baseProgress);
     shiftMap[shiftId] = {
       id: shiftId,
       name: getShiftProfile(s),
@@ -187,11 +186,6 @@ function buildGuardSummaryFromRows(logRows, incidentRows) {
     if (status === "ONTIME" || status === "LATE" || status === "UNSCHEDULED") {
       shiftMap[shiftId].checked += 1;
       if (status === "LATE") shiftMap[shiftId].late += 1;
-      const cpId = String(log.checkpoint_id || "");
-      if (cpId) {
-        if (!logCounterByShiftCp[shiftId]) logCounterByShiftCp[shiftId] = {};
-        logCounterByShiftCp[shiftId][cpId] = Number(logCounterByShiftCp[shiftId][cpId] || 0) + 1;
-      }
     } else if (status.startsWith("INVALID")) {
       shiftMap[shiftId].invalid += 1;
     }
@@ -206,9 +200,11 @@ function buildGuardSummaryFromRows(logRows, incidentRows) {
   const rows = Object.values(shiftMap).map((row) => {
     const shift = (state.shifts || []).find((s) => String(s.shift_id || "") === String(row.id || ""));
     if (shift) {
-      const roundProgress = computeRoundProgressByCounter(shift, logCounterByShiftCp[row.id] || {});
+      const completed = state.shiftOccurrenceProgressMap[row.id] || {};
+      const roundProgress = computeRoundProgressByOccurrences(shift, completed);
       row.rounds_total = Number(roundProgress.total || row.rounds_total || 0);
       row.rounds_done = Number(roundProgress.done || 0);
+      row.checked = Object.keys(completed).length;
     }
     row.done = row.expected > 0 && row.checked >= row.expected;
     return row;
@@ -248,6 +244,18 @@ function computeRoundProgressByCounter(shift, counterMap) {
   const total = rounds.length;
   const done = rounds.filter((r) => Number(r.total || 0) > 0 && Number(r.done || 0) >= Number(r.total || 0)).length;
   return { done, total };
+}
+
+function computeRoundProgressByOccurrences(shift, completed) {
+  const rounds = {};
+  (Array.isArray(shift && shift.checkpoints) ? shift.checkpoints : []).forEach(point => {
+    const round = Number(point.round_no || 1);
+    if (!rounds[round]) rounds[round] = { total: 0, done: 0 };
+    rounds[round].total += 1;
+    if (Object.prototype.hasOwnProperty.call(completed || {}, getOccurrenceKey(point))) rounds[round].done += 1;
+  });
+  const values = Object.values(rounds);
+  return { total: values.length, done: values.filter(row => row.total > 0 && row.done === row.total).length };
 }
 
 function refreshQueueBanner() {
